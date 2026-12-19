@@ -1,6 +1,7 @@
 //! Git 的提交视图（侧栏）：改动列表、勾选、回滚、储藏、提交信息、提交和修改上一次提交。
 //!
-//! 视图自上而下是标题行、分支行、说明条（合并、变基暂停时才有）、改动列表、储藏（有储藏时）、
+//! 视图自上而下是标题行（左边是分支按钮和同步控件，右端是「刷新」「⋯」）、说明条（合并、变基
+//! 暂停时才有）、改动列表、储藏（有储藏时）、
 //! 上一次提交（未推送时可撤销），最下面是提交卡片（提交信息 2 至 8 行，「修改上次提交」和「提交
 //! ⌄」）。勾选式（默认）分「冲突」「更改」「未跟踪的文件」三组，提交勾选的文件；暂存区视图分
 //! 「冲突」「暂存的更改」「更改」三组，提交暂存区的内容。冲突未解决时拒绝提交；选中文件时在预览
@@ -68,12 +69,11 @@ use winc_i18n::t;
 use winit::event::KeyEvent;
 use winit::keyboard::{Key, NamedKey};
 
-use super::branch::branch_menu;
 use super::unusable;
 use crate::app::input::context_menu::{MenuButton, MenuCommand, MenuTarget, menu_below};
 use crate::app::{AlertButton, App, Focus, GitAnchor, UserEvent};
 use crate::field::TextField;
-use crate::theme::{BUTTON_GAP, SIDEBAR_GAP, SIDEBAR_HEADER, SIDEBAR_LIST_GAP, TOP_BAR_END};
+use crate::theme::{BUTTON_GAP, SIDEBAR_GAP, SIDEBAR_HEADER, SIDEBAR_LIST_GAP};
 
 /// 列表一行的高度（逻辑像素），取侧栏列表统一的行高。
 pub(crate) const COMMIT_ROW: f32 = 24.0;
@@ -123,7 +123,7 @@ const PUSH_GAP: f32 = 4.0;
 const UNDO_PAD: f32 = 6.0;
 /// 提交卡片、说明条左右的边距（逻辑像素），和标题行的项目名、右端按钮对齐；卡片离视图底边
 /// 也取该值。
-const MARGIN: f32 = 8.0;
+pub(crate) const MARGIN: f32 = 8.0;
 /// 提交信息中一行的高度（逻辑像素），取多行输入框统一的行高。
 pub(crate) const MESSAGE_LINE: f32 = 20.0;
 /// 提交信息框内文字行与上下边框之间的留白（逻辑像素），与行数无关。
@@ -467,12 +467,8 @@ impl FoldMotion {
 /// 提交视图里可以点的地方。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CommitTarget {
-    /// 标题行的「Git 日志」：打开日志标签。
-    Log,
-    /// 标题行的「刷新」：重新读取状态和分支，读取期间图标旋转。
+    /// 标题行的「刷新」：重新读取本地状态和分支，读取期间图标旋转。
     Refresh,
-    /// 标题行的「全部折叠」：折叠所有展开的仓库、分组和目录。
-    CollapseAll,
     /// 标题行的「⋯」：弹出同步、储藏、远程仓库和显示方式的菜单。
     More,
     /// 与提交按钮并排的「提交并推送…」：确认后提交并推送。
@@ -585,8 +581,6 @@ pub enum CommitTarget {
     /// 其他仓库更改树的目录行右端的「＋」（第二项为真）或「−」：暂存或取消暂存目录下的全部
     /// 文件；第一项同 [`CommitTarget::OtherDir`]。
     OtherDirStage(usize, bool),
-    /// Git 上下文一行的仓库按钮（打开的目录中有多个仓库时才有）：展开仓库选择器。
-    Location,
     /// Git 上下文的分支行：展开分支选择器。
     Branch,
     /// 分支行右端的同步控件：同步、发布或获取，见 [`App::git_sync`]。
@@ -650,10 +644,10 @@ impl CommitSort {
 /// 提交视图的几何。
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct CommitParts {
-    /// 标题行（左边是项目和分支的上下文栏，右端是工具按钮）。
+    /// 标题行（左边是分支按钮和同步控件，右端是工具按钮）。
     pub header: Rect,
-    /// 标题行右端的「Git 日志」「刷新」「全部折叠」「⋯」四个按钮。
-    pub tools: [(Rect, CommitTarget); 4],
+    /// 标题行右端的「刷新」「⋯」两个按钮。
+    pub tools: [(Rect, CommitTarget); 2],
     /// 合并、变基等操作暂停时改动列表上方的说明条及其右端的「中止」按钮。
     ///
     /// 没有进行中的操作时为 `None`。
@@ -677,9 +671,7 @@ pub(crate) struct CommitParts {
     /// 与提交按钮并排的「提交并推送…」按钮；底行放不下、或者这时不能推送时为 `None`，推送在
     /// 下拉菜单中。
     pub push: Option<Rect>,
-    /// 位置选择面板对着的区域：标题行里内容的范围；只有一个位置时没有。
-    pub location: Option<Rect>,
-    /// 分支行。
+    /// 分支按钮和同步控件占据的区域，在标题行左侧。
     pub branch: Rect,
     /// 「上一次提交」那一栏（整个侧栏宽，在视图底部或提交卡片上面）及其右端的「撤销」「⋯」两个
     /// 按钮。
@@ -1124,15 +1116,19 @@ impl App {
     /// 「提交」一段出现、消失途中按比例变窄，消失途中也还在。
     pub(crate) fn sidebar_tabs(&self) -> Vec<(Rect, crate::layout::SidebarView)> {
         use crate::layout::SidebarView;
-        let mut views = self.sidebar_views();
-        if !views.contains(&SidebarView::Commit) && self.view_tab_share(SidebarView::Commit) > 0.0 {
+        let mut views = self.left_views();
+        if !views.contains(&SidebarView::Commit)
+            && !self.in_dock_view(crate::app::AuxTab::Commit)
+            && self.git.root.is_some()
+            && self.view_tab_share(SidebarView::Commit) > 0.0
+        {
             views.push(SidebarView::Commit);
         }
         let views: Vec<_> = views
             .into_iter()
             .map(|v| (v, self.view_tab_share(v)))
             .collect();
-        crate::layout::view_tabs(self.layout.sidebar_button, self.layout.sidebar, &views)
+        crate::layout::view_tabs(self.left_end(), self.layout.sidebar, &views)
     }
 
     /// 视图 `view` 那一段的显示比例：「提交」一段出现、消失途中小于 1。
@@ -1169,10 +1165,20 @@ impl App {
         }
     }
 
-    /// 提交视图是否正在显示。
+    /// 提交视图是否在屏幕上的任意位置可见（左侧栏、右侧或底部视图区）。
+    ///
+    /// 用于刷新、动画、全名溢出等与具体区域无关的判断；交互命中应使用 [`Self::commit_shown`]。
+    pub(crate) fn commit_visible(&self) -> bool {
+        self.layout.commit_panel.w > 0.0 && self.layout.commit_panel.h > 0.0
+    }
+
+    /// 当前侧栏区域是否正在显示提交视图。
+    ///
+    /// 绘制或指针事件换入右侧、底部几何时按对应区域判断；左侧栏显示文件树时即使提交视图
+    /// 停在右侧或底部也返回 `false`，避免左侧文件树被提交视图的命中分支吞掉。
     pub(crate) fn commit_shown(&self) -> bool {
-        self.panels.sidebar.view == crate::layout::SidebarView::Commit
-            && self.layout.sidebar.right() > 0.0
+        self.active_sidebar_view() == Some(crate::layout::SidebarView::Commit)
+            && self.commit_visible()
     }
 
     /// 是否显示提交卡片：有改动、有进行中的合并或变基、开着「修改上一次提交」或正在提交时显示。
@@ -1230,7 +1236,7 @@ impl App {
             self.git.commit.undo_drawn = Some(last.clone());
         }
         let changing = self.git.commit.card.changes(card) || self.git.commit.undo.changes(undo);
-        let clock = if changing && self.commit_shown() {
+        let clock = if changing && self.commit_visible() {
             self.clock(crate::app::animation::TREE_ANIMATION)
         } else {
             None
@@ -1411,7 +1417,7 @@ impl App {
     /// 窗口坐标的 `y` 是否落在写全名的那一改动行上：鼠标在这一行上时不唤出列表的滚动条，
     /// 和文件树相同。
     pub(crate) fn over_commit_overflow_row(&self, y: f32) -> bool {
-        self.commit_shown()
+        self.commit_visible()
             && self
                 .active_commit_overflow()
                 .is_some_and(|o| (o.y..o.y + COMMIT_ROW).contains(&y))
@@ -1419,7 +1425,7 @@ impl App {
 
     /// 窗口坐标 (`x`, `y`) 是否在改动行伸出侧栏的那一段名字上。
     pub(in crate::app) fn in_commit_overflow(&self, x: f32, y: f32) -> bool {
-        self.commit_shown()
+        self.commit_visible()
             && self
                 .active_commit_overflow()
                 .and_then(|o| o.spill)
@@ -1438,6 +1444,10 @@ impl App {
 
     /// 显示提交侧栏，必要时展开侧栏。
     fn show_commit_sidebar(&mut self) {
+        if self.in_dock_view(crate::app::AuxTab::Commit) {
+            self.show_aux_tab(crate::app::AuxTab::Commit);
+            return;
+        }
         self.set_sidebar(true);
         self.set_sidebar_view(crate::layout::SidebarView::Commit);
     }

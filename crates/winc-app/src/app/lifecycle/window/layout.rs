@@ -76,10 +76,14 @@ impl App {
         // 字形才有笔画可见。
         self.layout.minimap_row_height = (MINIMAP_ROW * scale).floor().max(2.0) / scale;
 
-        self.place_git_panel();
         self.place_terminal();
+        self.place_right_sidebar();
+        self.place_bottom_sidebar();
+        self.place_commit_panel();
+        self.place_git_panel();
         self.place_docked_outline();
         self.place_window_controls();
+        self.place_top_tools();
         self.place_panes();
         // 编辑区宽度已定：合并提交的审阅按它决定显示三栏还是两栏差异，之后的排布按结果进行。
         self.fit_merge_review();
@@ -129,7 +133,7 @@ impl App {
         self.place_outline();
         self.place_tree_filter();
         // 搜索有自己的列表，不能命中工作区文件树原来的区域。
-        if self.panels.sidebar.view == SidebarView::Search {
+        if self.left_active_view() == Some(SidebarView::Search) {
             let tree = self.layout.tree;
             self.layout.tree = Rect::new(tree.x, tree.y, 0.0, 0.0);
         }

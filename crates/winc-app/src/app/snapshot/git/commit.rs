@@ -86,9 +86,9 @@ fn shoot_commit_view() {
         paint(&mut app);
         app.press_commit(CommitTarget::File(index.unwrap()));
         app.focus = Focus::CommitMessage;
-        // 鼠标停在标题行的「Git 日志」按钮上，提示已显示。
-        let log = app.commit_parts().tools[0].0;
-        app.on_mouse_move(log.x + 4.0, log.y + 4.0);
+        // 鼠标停在标题行的「刷新」按钮上，提示已显示。
+        let refresh = app.commit_parts().tools[0].0;
+        app.on_mouse_move(refresh.x + 4.0, refresh.y + 4.0);
         app.overlays.tooltip.since = Some(
             std::time::Instant::now()
                 - crate::theme::TOOLTIP_DELAY
@@ -155,4 +155,56 @@ fn a_refresh_during_a_fold_drops_the_outdated_rows() {
     app.git_refresh();
     paint(&mut app);
     assert!(app.git.commit.motion.is_none());
+}
+
+/// 「⋯」菜单按用途分组：低频配置收进几个子菜单，去掉与提交按钮下拉重复的「提交」子菜单；
+/// 「修改上次提交」「撤销上次提交」并进「提交 ⌄」下拉。
+#[test]
+fn the_more_menu_groups_rare_commands_and_the_commit_menu_keeps_amend_and_undo() {
+    use crate::app::input::context_menu::{MenuCommand, MenuEntry};
+
+    let Some((mut app, root)) = git_app("git-more-menu-groups", false) else {
+        return;
+    };
+    app.run_action(Action::ShowCommit);
+    paint(&mut app);
+
+    let entries = app.commit_more_menu();
+    let submenus: Vec<&str> = entries
+        .iter()
+        .filter_map(|entry| match entry {
+            MenuEntry::Submenu(title, _) => Some(title.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        submenus,
+        [
+            winc_i18n::t!("menu-git-branches-tags"),
+            winc_i18n::t!("menu-commit-changes"),
+            winc_i18n::t!("menu-git-repos-worktrees"),
+            winc_i18n::t!("git-remotes-menu"),
+            winc_i18n::t!("menu-commit-view"),
+        ]
+    );
+    assert!(
+        !entries
+            .iter()
+            .any(|entry| matches!(entry, MenuEntry::Item(MenuCommand::CommitRun, _))),
+        "「提交」子菜单不应再出现在「⋯」中"
+    );
+
+    let dropdown = app.commit_button_menu();
+    assert!(
+        dropdown
+            .iter()
+            .any(|entry| matches!(entry, MenuEntry::Item(MenuCommand::CommitAmend, _)))
+    );
+    assert!(
+        dropdown
+            .iter()
+            .any(|entry| matches!(entry, MenuEntry::Item(MenuCommand::CommitUndo, _)))
+    );
+
+    let _ = std::fs::remove_dir_all(&root);
 }

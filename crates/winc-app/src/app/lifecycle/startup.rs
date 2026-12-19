@@ -168,6 +168,7 @@ impl App {
                 name_input: None,
                 global: GlobalSearch::default(),
                 outline: OutlineState::default(),
+                views: Default::default(),
             },
             scroll: crate::app::scroll::ScrollState {
                 bars: Scrollbars::default(),
@@ -191,6 +192,8 @@ impl App {
                 picker: Default::default(),
                 context_menu: None,
                 menu_button: None,
+                project_menu_right: false,
+                project_menu_bottom: false,
                 #[cfg(target_os = "macos")]
                 native_menu: None,
                 #[cfg(target_os = "macos")]

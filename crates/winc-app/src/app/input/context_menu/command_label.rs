@@ -10,6 +10,7 @@ pub(super) fn command_label(command: MenuCommand) -> &'static str {
         MenuCommand::PluginContribution(_) | MenuCommand::PluginButton(_) => "",
         MenuCommand::CustomizeSnippet(false) => t!("menu-customize-snippet"),
         MenuCommand::CustomizeSnippet(true) => t!("menu-customize-snippet-project"),
+        MenuCommand::GitAction(Action::GitShowLog) => t!("workspace-tip-git-log"),
         MenuCommand::GitAction(action) => {
             let title = action.title();
             let rest = title.split_once(['：', ':']).map(|(_, rest)| rest);
@@ -141,10 +142,28 @@ pub(super) fn command_label(command: MenuCommand) -> &'static str {
         MenuCommand::SplitPreviewPosition(position) => {
             crate::layout::split_preview_position_label(position)
         }
-        MenuCommand::OutlinePosition(position) => crate::layout::outline_position_label(position),
-        MenuCommand::MoveOutline(position) => crate::layout::outline_move_label(position),
+        MenuCommand::TabClosePosition(position) => {
+            crate::layout::tab_close_position_label(position)
+        }
+        MenuCommand::MoveOutline(position) => match position {
+            winc_config::OutlinePosition::Sidebar => t!("workspace-outline-move-sidebar"),
+            winc_config::OutlinePosition::Bottom => t!("workspace-aux-move-bottom"),
+            winc_config::OutlinePosition::Right => t!("workspace-aux-move-right"),
+        },
         MenuCommand::MoveAuxTabs(true) => t!("workspace-aux-move-right"),
         MenuCommand::MoveAuxTabs(false) => t!("workspace-aux-move-bottom"),
+        MenuCommand::MoveView(_, crate::app::workspace::aux_tabs::ViewPlacement::Left) => {
+            t!("workspace-aux-move-left")
+        }
+        MenuCommand::MoveView(_, crate::app::workspace::aux_tabs::ViewPlacement::Right) => {
+            t!("workspace-aux-move-right")
+        }
+        MenuCommand::MoveView(_, crate::app::workspace::aux_tabs::ViewPlacement::Bottom) => {
+            t!("workspace-aux-move-bottom")
+        }
+        MenuCommand::MoveView(_, crate::app::workspace::aux_tabs::ViewPlacement::FilesBottom) => {
+            t!("workspace-outline-move-sidebar")
+        }
         MenuCommand::TerminalPosition(false) => t!("settings-terminal-position-bottom"),
         MenuCommand::TerminalPosition(true) => t!("settings-terminal-position-right"),
         MenuCommand::TerminalTabPosition(false) => t!("settings-terminal-tab-position-top"),

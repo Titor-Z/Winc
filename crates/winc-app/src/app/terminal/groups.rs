@@ -148,7 +148,7 @@ impl TerminalPanel {
     }
 
     /// 指定面板是否有现有标签或等候创建的终端标签。
-    pub(in crate::app) fn dock_has_tabs(&self, dock: Dock) -> bool {
+    pub(crate) fn dock_has_tabs(&self, dock: Dock) -> bool {
         self.dock_groups(dock)
             .any(|at| !self.group_tabs(at).is_empty())
             || self.want.iter().enumerate().any(|(i, _)| {
@@ -404,7 +404,12 @@ impl App {
         if self.terminal.editor_at(at).is_some() {
             return true;
         }
-        let card = self.terminal_dock_card(self.terminal.group_dock(at));
+        let dock = self.terminal.group_dock(at);
+        let card = if self.terminal_bar_group(dock).is_some() {
+            self.terminal_dock_card(dock)
+        } else {
+            self.dock_content_card(dock)
+        };
         card.w > 0.0 && card.h > 0.0
     }
 
@@ -412,7 +417,11 @@ impl App {
     pub(crate) fn terminal_group_cards(&self) -> Vec<Rect> {
         let mut cards = vec![Rect::default(); self.terminal.group_count()];
         for dock in Dock::ALL {
-            let card = self.terminal_dock_card(dock);
+            let card = if self.terminal_bar_group(dock).is_some() {
+                self.terminal_dock_card(dock)
+            } else {
+                self.dock_content_card(dock)
+            };
             if card.w <= 0.0 || card.h <= 0.0 {
                 continue;
             }
@@ -433,12 +442,28 @@ impl App {
         }
         let t = &self.terminal;
         let dock = t.group_dock(t.group_at);
+        let base = if self.terminal_bar_group(dock).is_some() {
+            self.terminal_dock_card(dock)
+        } else {
+            self.dock_content_card(dock)
+        };
         let shares = t.dock_shares(dock);
         let column = self.dock_shown(dock).1;
         t.dock_groups(dock)
-            .zip(group_cards(card, &shares, column))
+            .zip(group_cards(base, &shares, column))
             .find_map(|(at, rect)| (at == t.group_at).then_some(rect))
             .unwrap_or(card)
+    }
+
+    /// 停靠栏 `dock` 的终端视图是否只含一栏：此时终端标签栏画在停靠面板顶部的胶囊行里，
+    /// 不再占第二行。分栏时各栏仍保留自己的标签栏。
+    pub(crate) fn terminal_bar_group(&self, dock: Dock) -> Option<usize> {
+        if self.shown_aux_tab_in(dock).is_some() || !self.terminal_capsule_shown(dock) {
+            return None;
+        }
+        let mut groups = self.terminal.dock_groups(dock);
+        let first = groups.next()?;
+        groups.next().is_none().then_some(first)
     }
 
     /// 鼠标所在的可见终端栏：面板标签栏也算，编辑器终端只包含内容区。
@@ -446,16 +471,11 @@ impl App {
         if self.overlay_covers(x, y) {
             return None;
         }
-        for dock in Dock::ALL {
-            let card = self.terminal_dock_card(dock);
-            if self.shown_aux_tab_in(dock).is_some() && card.contains(x, y) {
-                if y < card.y + header_height(card) {
-                    return self.terminal.dock_groups(dock).next();
-                }
-                return None;
-            }
-        }
-        if self.terminal_dock_at(x, y).is_some() {
+        // 某个停靠栏正显示辅助视图时，它自己的终端栏不可见；只跳过这个栏，继续检查另一栏，
+        // 否则右侧栏打开时底部终端的标签、+ 和下拉都收不到命中。
+        if let Some(dock) = self.terminal_dock_at(x, y)
+            && self.shown_aux_tab_in(dock).is_none()
+        {
             let cards = self.terminal_group_cards();
             if let Some(at) = cards.iter().position(|card| card.contains(x, y)) {
                 return Some(at);
@@ -500,6 +520,14 @@ impl App {
     /// 鼠标所在那一栏标签栏上 `hit` 的位置（悬停提示用）。
     pub(crate) fn terminal_hovered_hit(&self, hit: HeaderHit) -> Option<Rect> {
         let (x, y) = self.pointer.mouse;
+        for list in &self.hits.panel_bar {
+            if let Some((rect, _)) = list
+                .iter()
+                .find(|(rect, h)| *h == hit && rect.contains(x, y))
+            {
+                return Some(*rect);
+            }
+        }
         let hits = self.terminal_hits_at(x, y);
         hits.iter().find(|(_, h)| *h == hit).map(|(rect, _)| *rect)
     }
@@ -703,6 +731,9 @@ impl App {
             self.scroll.bars.exchange(&mut tab.scrollbars, &area);
         }
         let dock = self.terminal.group_dock(to);
+        if dock == self.right_dock() && self.panels.views.active.is_some() {
+            self.hide_aux_tab(dock);
+        }
         self.tidy_terminal_groups();
         self.reveal_terminal_dock(dock);
         self.set_dock_open(dock, true);
@@ -731,9 +762,32 @@ impl App {
         (x, y): (f32, f32),
         from: Option<usize>,
     ) -> Option<(GroupDrop, Rect)> {
-        let dock = self.terminal_dock_at(x, y)?;
-        if self.overlay_covers(x, y) || self.shown_aux_tab_in(dock).is_some() {
+        let Some(dock) = self.terminal_dock_at(x, y) else {
+            // 右侧视图区收着时，拖到编辑区右边缘打开右侧停靠栏并放进终端。
+            let right = self.right_dock();
+            let card = self.terminal_dock_card(right);
+            let editor = self.layout.editor;
+            if card.w > 0.0 && card.h > 0.0
+                || !editor.contains(x, y)
+                || !self.dock_right(right)
+                || x <= editor.right() - 96.0
+            {
+                return None;
+            }
+            let strip = Rect::new(editor.right() - 96.0, editor.y, 96.0, editor.h);
+            let at = self.terminal.group_count();
+            return Some((GroupDrop::New(at, right), strip));
+        };
+        if self.overlay_covers(x, y) {
             return None;
+        }
+        if self.shown_aux_tab_in(dock).is_some() {
+            // 拖到右侧视图上：把终端放进右侧停靠栏并切到终端，视图胶囊仍留在同一行。
+            let drop = self.terminal.last_dock_group(dock).map_or_else(
+                || GroupDrop::New(self.terminal.group_count(), dock),
+                |group| GroupDrop::Into { group, at: None },
+            );
+            return Some((drop, self.terminal_dock_card(dock)));
         }
         let cards = self.terminal_group_cards();
         let group = cards.iter().position(|card| card.contains(x, y))?;

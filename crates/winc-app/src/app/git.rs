@@ -858,7 +858,7 @@ impl App {
         self.take_clone_check();
         self.take_auto_fetch();
         // 其他仓库的状态由后台直接写入，读完时同样到达这里：列着其他仓库时重新绘制。
-        if self.commit_shows_others() && self.commit_shown() {
+        if self.commit_shows_others() && self.commit_visible() {
             self.prune_other_checked();
             self.request_redraw();
         }
@@ -911,7 +911,7 @@ impl App {
                             t!("git-status-truncated", count = count),
                         );
                     }
-                    let rows = self.commit_shown().then(|| self.commit_rows());
+                    let rows = self.commit_visible().then(|| self.commit_rows());
                     let both_clean = status.entries.is_empty()
                         && self
                             .git
@@ -971,7 +971,7 @@ impl App {
                         // 只有工作树列表变动、提交视图正在展示其他仓库、或位置选择器打开时才扫描
                         // 其他位置；避免单仓库视图下每次 `.git` 变动都串行扫描多达 32 个工作树。
                         if listed
-                            || (self.commit_shows_others() && self.commit_shown())
+                            || (self.commit_shows_others() && self.commit_visible())
                             || self.picker_lists_locations()
                         {
                             self.git_read_summaries();
@@ -1021,7 +1021,7 @@ impl App {
             if std::mem::take(&mut self.git.again) {
                 self.schedule_git_refresh();
             }
-            if others && self.commit_shows_others() && self.commit_shown() {
+            if others && self.commit_shows_others() && self.commit_visible() {
                 self.git_read_summaries();
             }
             if refreshed {

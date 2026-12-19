@@ -20,4 +20,5 @@ pub(super) mod session;
 pub(super) mod tabs;
 pub(super) mod tree;
 mod tree_drag;
+mod views;
 pub(super) mod watch;

@@ -239,6 +239,9 @@ pub struct Config {
     /// 双击标签栏的空白处时新建未命名文件，默认为否；为否时与标题栏的其余空白处一样，按系统
     /// 设置缩放或最小化窗口。
     pub new_file_on_double_click: Option<bool>,
+    /// 编辑器的标签上关闭按钮的位置：左侧或右侧（默认）。配置中写作
+    /// `editor.tabCloseButtonPosition`，取值为 `left` 或 `right`。
+    pub tab_close_button_position: Option<TabCloseButtonPosition>,
     /// 新窗口沿用上次关闭时的大小和位置，默认为是。
     pub restore_window: Option<bool>,
     /// 配色：`auto` 跟随系统，`dark` 或 `light` 强制指定。
@@ -714,6 +717,29 @@ pub enum FolderDrop {
 impl FolderDrop {
     /// 全部取值，按设置菜单中的顺序排列。
     pub const ALL: [Self; 3] = [Self::Ask, Self::Add, Self::Open];
+}
+
+/// 编辑器标签的关闭按钮在标签的哪一侧（`editor.tabCloseButtonPosition`）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum TabCloseButtonPosition {
+    /// 标签左端，位于文件图标之前。
+    Left,
+    /// 标签右端。
+    #[default]
+    Right,
+}
+
+impl TabCloseButtonPosition {
+    /// 全部取值，按设置菜单中的顺序排列。
+    pub const ALL: [Self; 2] = [Self::Left, Self::Right];
+
+    /// 配置中的写法。
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Left => "left",
+            Self::Right => "right",
+        }
+    }
 }
 
 /// 大纲的位置（`editor.outlinePosition`）。

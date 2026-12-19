@@ -101,13 +101,23 @@ impl App {
         let l = &self.layout;
         let mut client = vec![
             l.sidebar_button,
+            l.terminal_button,
+            l.other_terminal_button,
+            l.settings_button,
             l.terminal_divider,
             l.other_terminal_divider,
             l.split_divider,
             l.search,
             self.hits.project,
+            self.hits.right_project,
             self.outline_divider(),
         ];
+        if let Some(branch) = self.hits.branch {
+            client.push(branch);
+        }
+        if let Some(branch) = self.hits.right_branch {
+            client.push(branch);
+        }
         // 不由应用绘制标题栏时没有窗口按钮，`window_control_areas` 返回的矩形不对应任何控件。
         if self.window.controls {
             client.extend(self.window_control_areas().map(|(r, _)| r));
@@ -452,6 +462,19 @@ impl App {
         if let Some(control) = self.window_control_at(x, y) {
             return Target::WindowControl(control);
         }
+        // 顶栏右端的工具按钮画在终端、Git 面板之上，也先于它们判断。
+        if l.sidebar_button.contains(x, y) {
+            return Target::SidebarButton;
+        }
+        if l.settings_button.contains(x, y) {
+            return Target::Status(crate::app::StatusItem::Settings);
+        }
+        if self.terminal_enabled() && l.terminal_button.contains(x, y) {
+            return Target::Status(crate::app::StatusItem::Terminal);
+        }
+        if self.other_terminal_button() && l.other_terminal_button.contains(x, y) {
+            return Target::Status(crate::app::StatusItem::OtherTerminal);
+        }
         // 最大化的 Git 面板盖住了编辑区：编辑区里的补全、选区工具、改动卡片和冲突按钮在面板下面，
         // 不响应；提示条、快速打开面板和查找对话框仍在面板上面。
         let under_panel = self.git.panel.full && self.in_git_panel(x, y);
@@ -569,6 +592,7 @@ impl App {
         }
         // 搜索结果、改动列表的滚动条位于行的右端，先于行判断。显示全名的那一行覆盖在滚动条
         // 之上：鼠标移到这一行的右端时全名保持显示，按下作用于这一行。
+        let over_tree_row = self.over_tree_overflow_row(y);
         let over_commit_row = self.over_commit_overflow_row(y);
         let over_result_row = self.over_result_overflow_row(y);
         let side = |bar| {
@@ -580,9 +604,12 @@ impl App {
                     | Scrollbar::GitPanel
                     | Scrollbar::Outline
                     | Scrollbar::LogBranches
+                    | Scrollbar::Tree
+                    | Scrollbar::TreeHorizontal
             )
         };
         if let Some((bar, grab)) = self.scrollbar_at(x, y).filter(|(bar, _)| side(*bar))
+            && !(over_tree_row && matches!(bar, Scrollbar::Tree | Scrollbar::TreeHorizontal))
             && !(over_commit_row && bar == Scrollbar::Commit)
             && !(over_result_row && bar == Scrollbar::Panel)
         {
@@ -610,18 +637,14 @@ impl App {
             return Target::Search;
         }
         // 写全名的那一行画在分隔条之上，在这一行的高度内按下作用于这一行；其他高度拖动分隔条。
-        let over_row = self.over_tree_overflow_row(y);
         if self.on_sidebar_splitter(x, y) {
             return Target::Splitter;
         }
         if let Some(tool) = hit(&self.hits.tree_tools, x, y) {
             return Target::TreeTool(tool);
         }
-        if self.hits.project.contains(x, y) {
+        if self.project_hit().contains(x, y) {
             return Target::ProjectName;
-        }
-        if l.sidebar_button.contains(x, y) {
-            return Target::SidebarButton;
         }
         if let Some((bar, index)) = self.plugin_button_at(x, y) {
             return Target::PluginButton(bar, index);
@@ -684,7 +707,7 @@ impl App {
             .flatten();
         let over_toc = toc.is_some();
         if let Some((bar, grab)) = self.scrollbar_at(x, y).filter(|(bar, _)| {
-            !(over_row && *bar == Scrollbar::Tree
+            !(over_tree_row && *bar == Scrollbar::Tree
                 || over_commit_row && *bar == Scrollbar::Commit
                 || over_toc && *bar == Scrollbar::MarkdownTable)
         }) {
@@ -721,6 +744,11 @@ impl App {
         if let Some(index) = self.terminal_split_at(x, y) {
             return Target::TerminalSplit(index);
         }
+        for list in &self.hits.panel_bar {
+            if let Some(hit) = hit(list, x, y) {
+                return Target::TerminalHeader(hit);
+            }
+        }
         if let Some(hit) = hit(self.terminal_hits_at(x, y), x, y) {
             return Target::TerminalHeader(hit);
         }
@@ -752,7 +780,11 @@ impl App {
                 None => Target::Terminal,
             };
         }
-        if l.tree.contains(x, y) || self.in_tree_overflow(x, y) {
+        // 只有当前侧栏显示文件树时，栏内才按文件树命中；搜索或提交视图下方沿用同一个
+        // `right_tree`/`tree` 区域矩形，不按它去点文件树的行。
+        if self.active_sidebar_view() == Some(SidebarView::Files)
+            && (l.tree.contains(x, y) || self.in_tree_overflow(x, y))
+        {
             return Target::Tree(self.tree_row_at(y));
         }
         if let Some(action) = hit(&self.hits.placeholder, x, y) {
@@ -975,7 +1007,11 @@ impl App {
         }
 
         let tree = self.layout.tree;
-        if self.panels.sidebar.visible && tree.contains(x, y) {
+        if (self.panels.sidebar.visible
+            || self.layout.sidebar_is_right
+            || self.layout.sidebar_is_bottom)
+            && tree.contains(x, y)
+        {
             let rows = self.editor.workspace.as_ref().map_or(0, |w| w.rows().len());
             let content = (rows as f32 + 1.0) * TREE_ROW;
 
@@ -1113,7 +1149,7 @@ impl App {
     ///
     /// 只有已展开的行优先。沿边缘上下移动到其他行时，该行尚未展开，滚动条正常响应。
     pub(in crate::app) fn over_tree_overflow_row(&self, y: f32) -> bool {
-        self.panels.sidebar.view == SidebarView::Files
+        self.active_sidebar_view() == Some(SidebarView::Files)
             && self
                 .panels
                 .tree
@@ -1124,7 +1160,7 @@ impl App {
     /// 窗口坐标 (`x`, `y`)（逻辑像素）是否位于文件树中显示不全的文件名
     /// 向右展开、覆盖到编辑区上方的区域内。
     pub(in crate::app) fn in_tree_overflow(&self, x: f32, y: f32) -> bool {
-        self.panels.sidebar.view == SidebarView::Files
+        self.active_sidebar_view() == Some(SidebarView::Files)
             && self
                 .panels
                 .tree
@@ -1143,7 +1179,7 @@ impl App {
         }
         let (x, y) = self.pointer.mouse;
         self.track_markdown_drag_hover(x, y);
-        let hover = self.hover_at(x, y);
+        let hover = self.with_pointer_sidebar_layout(x, y, |app| app.hover_at(x, y));
         if hover != self.pointer.hover {
             self.set_hover(hover);
             self.update_cursor_icon();

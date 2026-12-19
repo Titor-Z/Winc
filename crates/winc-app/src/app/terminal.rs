@@ -147,18 +147,18 @@ pub(crate) enum HeaderHit {
     ShellMenu,
     /// 辅助标签：大纲或结果标签（见 [`crate::app::AuxTab`]）。
     AuxTab(crate::app::AuxTab),
+    /// 停靠栏中的「终端」胶囊。
+    Terminal(Dock),
+    /// 动态工具栏上的 Git 历史操作。
+    Git(crate::app::git::panel::PanelHit),
     /// 辅助标签的关闭按钮：大纲放回文件树下方，结果标签关掉。
     AuxClose(crate::app::AuxTab),
     /// 显示「搜索」标签时的「在对话框中打开」。
     SearchDialog,
     /// 显示大纲标签时的「全部展开」「全部折叠」。
     OutlineFold,
-    /// 把面板挪到编辑区右边，或者挪回下面；显示辅助标签时把辅助标签整体移到另一个面板。
-    Position,
     /// 最大化面板，或者还原（⌘⇧↩）。
     Maximize,
-    /// 把当前终端移到编辑器标签。
-    Editor,
     /// 把编辑器终端移回面板。
     Panel,
     /// 拆分当前的终端（见 `App::split_terminal`）。
@@ -225,6 +225,8 @@ pub(crate) struct TerminalPanel {
     pub panel_at: usize,
     /// 拖动编辑器终端时临时打开了原本收起的面板。
     pub drag_opened: bool,
+    /// 面板里的终端视图是否被整个移进了编辑区：为真时底部不再显示「终端」胶囊。
+    pub panel_hidden_to_editor: bool,
     /// 临时换进了别的栏（[`App::with_terminal_group`]）：此时不整理空栏、不建标签。
     borrowed: bool,
     /// 临时换进别的栏时要过排版（[`App::sync_terminal`]），换回来以后补上。
@@ -621,6 +623,7 @@ impl App {
 
     /// 打开面板、焦点放进去；还没有标签时开一个。
     fn open_terminal_panel(&mut self) {
+        self.terminal.panel_hidden_to_editor = false;
         self.hide_aux_tab(Dock::Primary);
         let group = self.ensure_terminal_panel_group();
         self.blur_terminal_tab();
@@ -854,6 +857,7 @@ impl App {
             self.rotate_terminal_group(group);
         }
         if !self.terminal_in_editor() {
+            self.terminal.panel_hidden_to_editor = false;
             let dock = self.terminal.group_dock(self.terminal.group_at);
             self.reveal_terminal_dock(dock);
             self.set_dock_open(dock, true);

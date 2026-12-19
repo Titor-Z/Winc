@@ -51,6 +51,8 @@ pub struct Sidebar {
     pub(in crate::app) motion: Option<SidebarMotion>,
     /// 侧栏当前显示文件树还是全局搜索。
     pub(crate) view: SidebarView,
+    /// 左侧视图的排列顺序（不含已移到右侧的视图）。
+    pub(crate) views: Vec<SidebarView>,
     /// 切换侧栏视图时，视图切换器中选中的一段从上一个视图滑入：记录上一个视图和动画时钟。
     pub(crate) view_slide: Option<(SidebarView, crate::app::animation::Clock)>,
 }
@@ -62,9 +64,23 @@ impl Default for Sidebar {
             visible: false,
             motion: None,
             view: SidebarView::Files,
+            views: crate::layout::BASE_VIEWS.to_vec(),
             view_slide: None,
         }
     }
+}
+
+/// 右侧停靠栏里的视图状态：可停靠视图的顺序和当前显示的视图。
+#[derive(Debug, Clone, Default)]
+pub(crate) struct ViewDock {
+    /// 右侧视图的排列顺序；大纲、结果标签与从左侧移来的视图都在这里。
+    pub(crate) right: Vec<crate::app::AuxTab>,
+    /// 右侧正在显示的视图；为 `None` 时显示终端（没有终端时是空白视图区）。
+    pub(crate) active: Option<crate::app::AuxTab>,
+    /// 底部视图的排列顺序。
+    pub(crate) bottom: Vec<crate::app::AuxTab>,
+    /// 底部正在显示的视图；为 `None` 时显示终端（没有终端时是空白视图区）。
+    pub(crate) bottom_active: Option<crate::app::AuxTab>,
 }
 
 /// 与磁盘的同步：目录的监视，以及文件在后台的读取、保存和改动。
@@ -136,4 +152,6 @@ pub(crate) struct Panels {
     pub global: GlobalSearch,
     /// 文件视图底部大纲的状态。
     pub outline: OutlineState,
+    /// 右侧视图区的状态。
+    pub views: ViewDock,
 }

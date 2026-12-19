@@ -254,3 +254,251 @@ fn drafts_stay_with_their_location() {
     assert_eq!(app.git.commit.message.text(), "b 的草稿");
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// 分支胶囊位于项目名右侧：窄侧栏时缩成只有图标的最小占位，悬停提示详情，点击从胶囊下方打开
+/// 分支选择器；切换深浅色主题后仍然正常绘制。
+#[test]
+fn branch_capsule_sits_beside_the_project_and_opens_the_picker() {
+    let Some((mut app, root)) = git_app("git-branch-capsule", false) else {
+        return;
+    };
+    paint(&mut app);
+    let branch = app.hits.branch.expect("分支胶囊");
+    assert!(branch.x >= app.hits.project.right());
+    assert!(branch.w <= 132.0 && branch.w >= 22.0);
+    let sidebar = app.layout.sidebar;
+    assert!(branch.right() <= sidebar.right(), "{branch:?} 应在侧栏内");
+
+    let (cx, cy) = (branch.x + branch.w / 2.0, branch.y + branch.h / 2.0);
+    app.on_mouse_move(cx, cy);
+    paint(&mut app);
+    assert_eq!(app.pointer.hover, crate::app::Hover::BranchName);
+    click(&mut app, (cx, cy));
+    assert!(app.overlays.picker.open);
+    assert!(app.branch_picker_from(crate::app::GitAnchor::Sidebar));
+    assert!(
+        app.layout.picker.y >= branch.bottom(),
+        "选择器应展开在胶囊下方"
+    );
+
+    // 再点一次分支胶囊：面板关闭，而不是关掉后马上重新展开。
+    click(&mut app, (cx, cy));
+    assert!(
+        !app.overlays.picker.open,
+        "再次点击左侧分支胶囊应关闭选择器"
+    );
+
+    // 关闭后再点仍能重新展开；关闭选择器，收窄侧栏：项目名和分支胶囊一起截短，仍保留
+    // 各自的最小占位并留在侧栏内。
+    paint(&mut app);
+    click(&mut app, (cx, cy));
+    assert!(
+        app.overlays.picker.open && app.branch_picker_from(crate::app::GitAnchor::Sidebar),
+        "关闭后再次点击应重新展开选择器"
+    );
+    app.close_picker();
+    app.panels.sidebar.width = crate::theme::MIN_PANEL_WIDTH;
+    paint(&mut app);
+    let narrow = app.hits.branch.expect("窄侧栏仍保留分支胶囊的最小占位");
+    assert!(
+        narrow.w >= 22.0 - 0.5 && narrow.w <= branch.w + 0.5,
+        "窄侧栏应截短分支胶囊：{narrow:?}"
+    );
+    assert!(narrow.right() <= app.layout.sidebar.right());
+    assert!(app.hits.project.right() <= narrow.x);
+
+    // 切换主题后胶囊仍按当前调色板绘制，位置不随配色变化。
+    app.palette = std::sync::Arc::clone(&app.themes.list(true)[0].palette);
+    paint(&mut app);
+    let dark = app.hits.branch.expect("深色主题仍绘制分支胶囊");
+    assert!((dark.x - narrow.x).abs() < 0.5 && (dark.w - narrow.w).abs() < 0.5);
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// 分支胶囊只出现在文件和提交视图：切换到搜索视图时隐藏，切回文件视图后恢复。
+#[test]
+fn branch_capsule_is_hidden_in_the_search_view() {
+    let Some((mut app, root)) = git_app("git-branch-capsule-search", false) else {
+        return;
+    };
+    paint(&mut app);
+    let files = app.hits.branch.expect("文件视图应有分支胶囊");
+    assert!(files.w > 0.0);
+
+    app.set_sidebar_view(crate::layout::SidebarView::Search);
+    paint(&mut app);
+    assert!(app.hits.branch.is_none(), "搜索视图不应显示分支胶囊");
+    assert!(app.hits.project.w > 0.0, "搜索视图仍显示项目按钮");
+
+    app.set_sidebar_view(crate::layout::SidebarView::Files);
+    paint(&mut app);
+    assert!(app.hits.branch.is_some(), "切回文件视图后恢复分支胶囊");
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// 提交视图移到右侧视图区后，分支行上的分支按钮弹开的选择面板也要贴在右侧的分支行下方，
+/// 不能还按左侧栏的位置展开。
+#[test]
+fn branch_picker_follows_the_commit_view_moved_to_the_right() {
+    let Some((mut app, root)) = git_app("git-branch-picker-right", false) else {
+        return;
+    };
+    paint(&mut app);
+    app.show_commit();
+    paint(&mut app);
+    let commit = crate::app::AuxTab::Commit;
+    app.move_view(
+        commit,
+        crate::app::workspace::aux_tabs::ViewPlacement::Right,
+        None,
+    );
+    app.relayout();
+    paint(&mut app);
+    assert_eq!(app.active_right_view(), Some(commit));
+    assert!(app.layout.right_sidebar.w > 0.0);
+
+    let row = app.commit_parts().branch;
+    assert!(
+        row.x >= app.layout.right_sidebar.x - 0.5,
+        "提交视图的分支行应在右侧视图区：{row:?}"
+    );
+    // 绘制右侧视图期间换入右侧几何后，提交视图的各部分也必须按右侧几何计算，
+    // 不能覆盖到左侧栏上。
+    let right = app.layout.right_sidebar;
+    let drawn = app.with_right_sidebar_layout(|app| app.commit_parts());
+    assert!(
+        drawn.branch.x >= right.x - 0.5 && drawn.list.x >= right.x - 0.5,
+        "绘制右侧提交视图时不应使用左侧栏几何：{:?}",
+        drawn.branch
+    );
+    app.open_branch_picker(crate::app::GitAnchor::Branch);
+    app.relayout();
+    paint(&mut app);
+    assert!(app.overlays.picker.open);
+    let picker = app.layout.picker;
+    assert!(
+        picker.x >= app.layout.right_sidebar.x - 0.5,
+        "选择面板应在右侧视图区展开：{picker:?}"
+    );
+    assert!(
+        picker.x < app.layout.right_sidebar.right() + 0.5,
+        "选择面板不应留在左侧栏：{picker:?}"
+    );
+    assert!(
+        picker.y >= row.bottom(),
+        "选择面板应在分支行下方：{picker:?}, {row:?}"
+    );
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// 提交视图的标题行只有一行：左边是分支按钮和同步控件，右边是刷新和「⋯」两个按钮；
+/// 不再显示项目名上下文栏，列表紧接在标题行下面。
+#[test]
+fn the_commit_header_is_a_single_row_without_the_project_switcher() {
+    let Some((mut app, root)) = git_app("git-commit-single-header", false) else {
+        return;
+    };
+    paint(&mut app);
+    app.show_commit();
+    paint(&mut app);
+    assert_eq!(
+        app.hits.project,
+        Rect::default(),
+        "提交视图不再绘制项目名按钮"
+    );
+    assert!(
+        app.hits.branch.is_none(),
+        "提交视图不再绘制项目栏的分支胶囊"
+    );
+
+    let parts = app.commit_parts();
+    assert_eq!(parts.tools.len(), 2);
+    assert_eq!(parts.tools[0].1, CommitTarget::Refresh);
+    assert_eq!(parts.tools[1].1, CommitTarget::More);
+    assert!(
+        parts.branch.y >= parts.header.y - 0.5
+            && parts.branch.bottom() <= parts.header.bottom() + 0.5,
+        "分支按钮和同步控件在标题行内：{:?} / {:?}",
+        parts.branch,
+        parts.header
+    );
+    assert!(
+        parts.branch.right() <= parts.tools[0].0.x + 0.5,
+        "分支区域不应盖到刷新按钮：{:?} / {:?}",
+        parts.branch,
+        parts.tools[0].0
+    );
+    assert!(
+        parts.list.y >= parts.header.bottom() - 0.5,
+        "改动列表紧接在标题行下面：{:?} / {:?}",
+        parts.list,
+        parts.header
+    );
+
+    app.open_branch_picker(crate::app::GitAnchor::Branch);
+    app.relayout();
+    paint(&mut app);
+    assert!(app.overlays.picker.open);
+    assert!(
+        app.layout.picker.y >= parts.branch.bottom() - 0.5,
+        "分支选择面板从标题行的分支按钮下面展开：{:?} / {:?}",
+        app.layout.picker,
+        parts.branch
+    );
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// 提交视图移到右侧后，左侧文件视图的项目按钮和分支胶囊仍属于左侧，点击各自展开对应菜单或选择面板；
+/// 绘制右侧提交视图不能清掉或覆盖它们的命中。
+#[test]
+fn left_files_view_controls_keep_their_menus_when_the_commit_view_moves_right() {
+    let Some((mut app, root)) = git_app("git-left-files-right-commit", false) else {
+        return;
+    };
+    paint(&mut app);
+    app.show_commit();
+    app.move_view(
+        crate::app::AuxTab::Commit,
+        crate::app::workspace::aux_tabs::ViewPlacement::Right,
+        None,
+    );
+    app.show_files();
+    app.relayout();
+    paint(&mut app);
+    assert!(
+        app.layout.sidebar.w > 0.0,
+        "左侧栏仍显示文件视图：{:?}",
+        app.layout.sidebar
+    );
+    assert_eq!(
+        app.left_active_view(),
+        Some(crate::layout::SidebarView::Files)
+    );
+    assert_eq!(app.active_right_view(), Some(crate::app::AuxTab::Commit));
+
+    let project = app.hits.project;
+    assert!(
+        project.w > 0.0 && project.right() <= app.layout.sidebar.right() + 0.5,
+        "左侧文件视图的项目按钮应命中在左侧：{project:?}, sidebar={:?}",
+        app.layout.sidebar
+    );
+    click(&mut app, (project.x + 4.0, project.y + 4.0));
+    assert!(
+        app.overlays.context_menu.is_some(),
+        "点击左侧项目名应弹出项目菜单"
+    );
+    app.overlays.context_menu = None;
+    paint(&mut app);
+    let branch = app.hits.branch.expect("左侧文件视图的分支胶囊");
+    assert!(
+        branch.right() <= app.layout.sidebar.right() + 0.5,
+        "左侧文件视图的分支胶囊应命中在左侧：{branch:?}, sidebar={:?}",
+        app.layout.sidebar
+    );
+
+    let _ = std::fs::remove_dir_all(&root);
+}

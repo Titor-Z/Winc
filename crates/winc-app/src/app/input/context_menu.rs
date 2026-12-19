@@ -481,12 +481,17 @@ pub enum MenuCommand {
     TextWidth(usize),
     /// 分栏时预览所在的位置。
     SplitPreviewPosition(winc_config::SplitPosition),
-    /// 设置中「大纲位置」菜单的一项。
-    OutlinePosition(winc_config::OutlinePosition),
+    /// 设置中「标签页关闭按钮位置」菜单的一项。
+    TabClosePosition(winc_config::TabCloseButtonPosition),
     /// 大纲标题行、大纲标签菜单中的一项：把大纲移到文件树下方或某个辅助栏。
     MoveOutline(winc_config::OutlinePosition),
     /// 辅助标签菜单中的一项：把这个辅助标签移到右侧（`true`）或下方的辅助栏。
     MoveAuxTabs(bool),
+    /// 视图标签菜单中的一项：把视图移到左侧栏、右侧栏或文件树下方。
+    MoveView(
+        crate::app::AuxTab,
+        crate::app::workspace::aux_tabs::ViewPlacement,
+    ),
     /// 设置中终端「位置」菜单的一项：`true` 为右侧，`false` 为底部。
     TerminalPosition(bool),
     /// 设置中终端「标签位置」菜单的一项：`true` 为右侧，`false` 为顶部。

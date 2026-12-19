@@ -10,6 +10,7 @@ mod grid;
 mod list;
 mod powerline;
 mod tabs;
+pub(in crate::view) use tabs::aux_label;
 
 use grid::*;
 
@@ -21,7 +22,7 @@ use winc_pty::width::cells;
 use super::*;
 use crate::app::Focus;
 use crate::app::MARK_W;
-use crate::app::terminal::strip::{TAB_GAP, TAB_STANDARD};
+use crate::app::terminal::strip::TAB_GAP;
 use crate::app::terminal::{
     BAND_X, BlockHit, Dock, FIND_OPTIONS_MIN, FindPart, HeaderHit, TabEnd, TermTab, ViewRow,
     format_duration, header_height, tab_inset,
@@ -44,9 +45,6 @@ pub(super) fn tab_width(text: f32, text_x: f32) -> f32 {
 }
 /// 最右端的按钮离面板右边的距离（逻辑像素），与编辑区标签栏相同。
 const BUTTONS_END: f32 = 8.0;
-/// 横向标签时标签栏至少留给标签的宽度（逻辑像素）：一个标准宽度的标签和「+」。面板更窄时
-/// 依次省去拆分、移到编辑器标签和最大化按钮。
-const TABS_KEPT: f32 = TAB_STANDARD + TAB_GAP + BUTTON;
 /// 成功命令色带的不透明度（0–1）：大多数命令都成功，满色的长条会比失败的红色更显眼。
 ///
 /// 取自调参：对照深色和浅色主题，长输出旁的色带可辨认且不抢正文。鼠标悬停时恢复满色。
@@ -150,17 +148,19 @@ fn draw_panel(app: &mut App, frame: &mut Frame<'_>) {
             app.terminal_dock_bg(dock, None);
         }
     }
-    // 显示辅助标签的面板只画第一栏的标签栏，下面是标签的内容。
-    let aux_groups: Vec<usize> = (Dock::ALL.into_iter())
-        .filter(|&dock| app.shown_aux_tab_in(dock).is_some())
-        .filter_map(|dock| app.terminal.dock_groups(dock).next())
-        .collect();
-    let cards = app.terminal_group_cards();
-    let focused = app.terminal.group_at;
-    let under = app.terminal_group_under_pointer();
     app.hits
         .terminal_groups
         .resize_with(app.terminal.group_count(), Vec::new);
+    // 停靠面板顶部面板栏：视图胶囊和当前视图的动态工具栏。
+    for dock in Dock::ALL {
+        let card = app.terminal_dock_card(dock);
+        if card.w > 0.0 && card.h > 0.0 && app.dock_has_panel_bar(dock) {
+            draw_dock_bar(app, frame, dock, card);
+        }
+    }
+    let cards = app.terminal_group_cards();
+    let focused = app.terminal.group_at;
+    let under = app.terminal_group_under_pointer();
     let groups: Vec<_> = app
         .terminal
         .panel_groups()
@@ -168,8 +168,7 @@ fn draw_panel(app: &mut App, frame: &mut Frame<'_>) {
             let card = cards[at];
             card.h > 0.0
                 && card.w > 0.0
-                && (aux_groups.contains(&at)
-                    || app.shown_aux_tab_in(app.terminal.group_dock(at)).is_none())
+                && app.shown_aux_tab_in(app.terminal.group_dock(at)).is_none()
         })
         .collect();
     let dock_fade = |app: &App, dock| {
@@ -194,13 +193,7 @@ fn draw_panel(app: &mut App, frame: &mut Frame<'_>) {
         let fade = dock_fade(app, app.terminal.group_dock(at));
         app.with_terminal_group(at, |app| {
             frame.with_opacity(fade, |frame| {
-                if aux_groups.contains(&at) {
-                    app.note_terminal_tabs();
-                    let card = app.terminal_dock_card(app.terminal.group_dock(at));
-                    draw_header(app, frame, card);
-                } else {
-                    with_terminal_palette(app, |app| draw_group(app, frame, cards[at]));
-                }
+                with_terminal_palette(app, |app| draw_group(app, frame, cards[at]));
             });
             app.hits.terminal_groups[at].clone_from(&app.hits.terminal);
         });
@@ -213,8 +206,47 @@ fn draw_panel(app: &mut App, frame: &mut Frame<'_>) {
             Vec::new()
         };
     }
+    // 底部面板的终端视图为空（没有终端标签）：保持面板栏，「终端」胶囊仍在。
+    for dock in Dock::ALL {
+        let card = app.terminal_dock_card(dock);
+        if dock != app.bottom_dock()
+            || !app.terminal.dock(dock).open
+            || app.terminal_capsule_shown(dock) == false
+            || app.shown_aux_tab_in(dock).is_some()
+            || app.terminal.dock_has_tabs(dock)
+            || !app.terminal.want.is_empty()
+            || card.w <= 0.0
+            || card.h <= 0.0
+        {
+            continue;
+        }
+        let content = app.dock_content_card(dock);
+        if content.h <= 0.0 {
+            continue;
+        }
+        frame.surface(content, p.editor_bg);
+        super::draw_empty_state(
+            app,
+            frame,
+            (content, content),
+            t!("workspace-right-empty-title"),
+            Some(t!("workspace-right-empty-detail")),
+        );
+    }
+    for dock in [app.right_dock(), app.bottom_dock()] {
+        if app
+            .shown_aux_tab_in(dock)
+            .is_none_or(|tab| tab.sidebar_content_view().is_none())
+        {
+            continue;
+        }
+        frame.with_opacity(dock_fade(app, dock), |frame| {
+            workspace::sidebar::draw_docked_view(app, frame, dock);
+        });
+    }
     if app.docked_search_shown() {
-        let dock = app.aux_tab_dock(crate::app::AuxTab::Result(None));
+        let tab = crate::app::AuxTab::Result(app.search_dialog.pinned);
+        let dock = app.view_dock(tab);
         frame.with_opacity(dock_fade(app, dock), |frame| {
             workspace::search_dialog::draw_dock(app, frame);
         });
@@ -235,6 +267,145 @@ fn draw_panel(app: &mut App, frame: &mut Frame<'_>) {
         };
         frame.rect(line, color);
     }
+}
+
+/// 停靠面板顶部面板栏：左侧视图胶囊，右侧当前视图的动态工具栏。整个停靠区只有这一行，
+/// 终端的标签栏和 Git 历史的日志标签都画在胶囊右侧的动态区域里。
+fn draw_dock_bar(app: &mut App, frame: &mut Frame<'_>, dock: Dock, card: Rect) {
+    let palette = std::sync::Arc::clone(&app.palette);
+    let p = &*palette;
+    let header = Rect::new(card.x, card.y, card.w, header_height(card));
+    let overlaps_header = |rect: Rect| rect.y < header.bottom() && rect.bottom() > header.y;
+    let mut left = card.x + tab_inset(card);
+    let bar_row = Rect::new(
+        0.0,
+        app.layout.top_bar.y,
+        app.layout.window.w,
+        app.layout.top_bar.h,
+    );
+    if overlaps_header(bar_row) && app.left_end() > 0.0 {
+        left = left.max(app.left_end() + TAB_GAP);
+    }
+    let controls = app.layout.controls;
+    let mut end = header.right();
+    if controls.w > 0.0 && overlaps_header(controls) && controls.x < end {
+        end = controls.x - TAB_GAP;
+    }
+    let layout = &app.layout;
+    let tools = [
+        layout.sidebar_button,
+        layout.terminal_button,
+        layout.other_terminal_button,
+        layout.settings_button,
+    ];
+    if let Some(tool_left) = tools
+        .iter()
+        .filter(|rect| rect.w > 0.0 && overlaps_header(**rect))
+        .map(|rect| rect.x)
+        .min_by(f32::total_cmp)
+        && tool_left < end
+    {
+        end = tool_left - TAB_GAP;
+    }
+    let area = Rect::new(left, header.y, (end - left).max(0.0), header.h);
+    let (rest, mut hits) = tabs::draw_capsules(app, frame, dock, area);
+
+    // 当前视图的操作按钮，从右端向左排；先算出按钮占用宽度，给动态内容区留出位置。
+    let active = app.shown_aux_tab_in(dock);
+    let mut buttons: Vec<HeaderHit> = Vec::new();
+    if let Some(tab) = active {
+        match tab {
+            crate::app::AuxTab::GitHistory => {
+                buttons.push(HeaderHit::Git(crate::app::git::panel::PanelHit::Maximize));
+            }
+            crate::app::AuxTab::Result(None) => {
+                buttons.push(HeaderHit::Maximize);
+                buttons.push(HeaderHit::SearchDialog);
+            }
+            crate::app::AuxTab::Outline => {
+                buttons.push(HeaderHit::Maximize);
+                buttons.push(HeaderHit::OutlineFold);
+            }
+            _ => buttons.push(HeaderHit::Maximize),
+        }
+    } else if app.terminal_capsule_shown(dock) {
+        buttons.push(HeaderHit::Maximize);
+        if app.terminal.tab().is_some() || app.terminal.dock_has_tabs(dock) {
+            buttons.push(HeaderHit::Split);
+        }
+    }
+    let button_slot = BUTTON + TAB_GAP;
+    let reserved = buttons.len() as f32 * button_slot;
+    let dynamic_end = end - BUTTONS_END - reserved;
+    let dynamic = Rect::new(rest.x, header.y, (dynamic_end - rest.x).max(0.0), header.h);
+
+    // 胶囊右侧的动态内容区：终端标签栏，或 Git 历史的日志标签。
+    match active {
+        Some(crate::app::AuxTab::GitHistory) => {
+            let mut git_hits = Vec::new();
+            super::git::panel::draw_dock_tabs(app, frame, dynamic, &mut git_hits);
+            hits.extend(
+                git_hits
+                    .into_iter()
+                    .map(|(rect, hit)| (rect, HeaderHit::Git(hit))),
+            );
+        }
+        None => {
+            if let Some(at) = app.terminal_bar_group(dock) {
+                let saved = std::mem::take(&mut app.hits.terminal);
+                app.with_terminal_group(at, |app| {
+                    with_terminal_palette(app, |app| {
+                        draw_header_in(app, frame, header, dynamic.x, dynamic.right());
+                    });
+                });
+                app.hits.terminal_groups[at] = std::mem::take(&mut app.hits.terminal);
+                app.hits.terminal = saved;
+            }
+        }
+        _ => {}
+    }
+
+    let button_y = card.y + (header.h - BUTTON) / 2.0;
+    let mut x = end - BUTTONS_END;
+    for hit in buttons {
+        x -= BUTTON;
+        let rect = Rect::new(x, button_y, BUTTON, BUTTON);
+        x -= TAB_GAP;
+        let on = app.pointer.hover == Hover::TerminalHeader(hit);
+        if on {
+            frame.rect_clipped(rect, RADIUS_ROW, p.hover, header);
+        }
+        let color = if on { p.text } else { p.text_muted };
+        let c = center(rect);
+        match hit {
+            HeaderHit::Split => {
+                if app.terminal_group_right() {
+                    icons::single_column(frame, c, color, header);
+                } else {
+                    icons::split(frame, c, color, header);
+                }
+            }
+            HeaderHit::Maximize => {
+                if app.terminal.dock(dock).maximized {
+                    icons::shrink(frame, c, color, header);
+                } else {
+                    icons::expand(frame, c, color, header);
+                }
+            }
+            HeaderHit::SearchDialog => icons::external(frame, c, color, header),
+            HeaderHit::OutlineFold => workspace::outline::draw_fold_icon(app, frame, rect, header),
+            HeaderHit::Git(crate::app::git::panel::PanelHit::Maximize) => {
+                if app.git.panel.full {
+                    icons::shrink(frame, c, color, header);
+                } else {
+                    icons::expand(frame, c, color, header);
+                }
+            }
+            _ => {}
+        }
+        hits.push((rect, hit));
+    }
+    app.hits.panel_bar[dock.index()].extend(hits);
 }
 
 /// 在当前编辑器窗格绘制其终端，共用网格、拆分和查找；终端面板的标签栏不绘制。
@@ -306,7 +477,19 @@ fn draw_editor_rename(app: &mut App, frame: &mut Frame<'_>) {
 /// 绘制正在用的一栏（在 `card`）：标签栏、竖排标签列表和各个终端。
 fn draw_group(app: &mut App, frame: &mut Frame<'_>, card: Rect) {
     app.note_terminal_tabs();
-    draw_header(app, frame, card);
+    let at = app.terminal.group_at;
+    let dock = app.terminal.group_dock(at);
+    if app.terminal_bar_group(dock) == Some(at) {
+        // 停靠栏只有一行：终端的标签栏已经画在顶部面板栏的胶囊右侧。
+        app.hits.terminal = app
+            .hits
+            .terminal_groups
+            .get(at)
+            .cloned()
+            .unwrap_or_default();
+    } else {
+        draw_header(app, frame, card);
+    }
     let opacity = app
         .terminal
         .strip
@@ -733,89 +916,64 @@ fn draw_sticky(
     }
 }
 
-/// 终端工具栏：横向模式左侧为标签，竖向模式左侧为运行配置；面板操作固定在右侧。
+/// 终端视图自己的标签栏：横向模式左侧为标签、「+」和 shell 选择，竖向模式左侧为运行配置，
+/// 右端为运行按钮；面板级操作在顶部动态工具栏上。
 fn draw_header(app: &mut App, frame: &mut Frame<'_>, card: Rect) {
-    app.note_stop_button();
-    let palette = std::sync::Arc::clone(&app.palette);
-    let p = &*palette;
     let header = Rect::new(card.x, card.y, card.w, header_height(card));
-    let y = card.y + (header.h - TAB_H) / 2.0;
-    // 标签栏与窗口顶栏控件在纵向重叠时才让位：右侧让给窗口按钮，左侧让给侧栏开关。
     let overlaps_header = |rect: Rect| rect.y < header.bottom() && rect.bottom() > header.y;
-    let toggle = app.layout.sidebar_button;
     let tab_start = card.x + tab_inset(card);
-    let left = if overlaps_header(toggle) && toggle.right() > card.x {
-        tab_start.max(toggle.right() + TAB_GAP)
+    let bar_row = Rect::new(
+        0.0,
+        app.layout.top_bar.y,
+        app.layout.window.w,
+        app.layout.top_bar.h,
+    );
+    let left = if overlaps_header(bar_row) && app.left_end() > 0.0 {
+        tab_start.max(app.left_end() + TAB_GAP)
     } else {
         tab_start
     };
     let controls = app.layout.controls;
-    let end = if controls.w > 0.0 && overlaps_header(controls) && controls.x < header.right() {
-        controls.x - TAB_GAP
-    } else {
-        header.right()
-    };
-    // 按钮的尺寸和间距与编辑区标签栏相同；标签放不下时「+」紧贴右边的按钮。
-    let button_y = card.y + (header.h - BUTTON) / 2.0;
-    // 分栏时面板的按钮（运行配置、最大化、换位置、收起）只放在挨着面板右上角的那一栏，
-    // 其他栏的右端只有拆分。
-    let dock = app.terminal.group_dock(app.terminal.group_at);
-    // 显示辅助标签时没有可用的终端：不显示「+」、选 shell、拆分、移到编辑器标签和运行配置，
-    // 只有「在对话框中打开」（「搜索」标签）或「全部展开」「全部折叠」（大纲）、最大化、移动
-    // 辅助标签和收起。
-    let aux = app.aux_tab_shown_in_group(app.terminal.group_at);
-    let shown_aux = app.shown_aux_tab_in(dock).filter(|_| aux);
-    let actions = aux || app.terminal_panel_actions_here();
-    let vertical = !aux && app.terminal_tab_list().is_some();
-    let slot = BUTTON + TAB_GAP;
-    let hide = Rect::new(end - BUTTONS_END - BUTTON, button_y, BUTTON, BUTTON);
-    // 两侧面板都在用时不显示换位置：各终端分别移到另一侧面板。辅助标签总能整体移过去。
-    let position = (aux || !app.terminal.other_dock_in_use())
-        .then(|| Rect::new(hide.x - slot, button_y, BUTTON, BUTTON));
-    let buttons_x = position.map_or(hide.x, |position| position.x);
-    let reopen_shown = shown_aux == Some(crate::app::AuxTab::Result(None));
-    let fold_shown =
-        shown_aux == Some(crate::app::AuxTab::Outline) && !app.panels.outline.items.is_empty();
-    // 能选的 shell 不止一个时，「+」右边是选 shell 的按钮。
-    let shell_menu = !aux && app.terminal_menu_shown();
-    let tabs = match vertical {
-        true => 0.0,
-        false => TABS_KEPT + slot * f32::from(u8::from(shell_menu)),
-    };
-    let fixed = slot * f32::from(u8::from(reopen_shown || fold_shown)) + tabs;
-    // 面板窄时依次省去拆分、移到编辑器标签、最大化，给标签留出 `TABS_KEPT`。
-    let spare = buttons_x - TAB_GAP - left - fixed;
-    let kept = ((spare / slot).floor().max(0.0) as usize).min(3);
-    let mut x = buttons_x;
-    let mut next = |shown: bool| {
-        shown.then(|| {
-            x -= slot;
-            Rect::new(x, button_y, BUTTON, BUTTON)
-        })
-    };
-    let maximize = next(kept >= 1);
-    let editor = next(!aux && kept >= 2);
-    let split = match actions {
-        true => next(!aux && kept >= 3),
-        false => Some(hide),
-    };
-    let tools_x = split.map_or(x, |split| split.x);
-    // 显示「搜索」标签时最左边的按钮是「在对话框中打开」，显示大纲时是「全部展开」「全部折叠」。
-    let reopen =
-        (reopen_shown || fold_shown).then(|| Rect::new(tools_x - slot, button_y, BUTTON, BUTTON));
-    let tools_x = reopen.map_or(tools_x, |r| r.x);
-    let run = match actions && !aux {
-        true => run_buttons(app, frame, left, tools_x - TAB_GAP, button_y),
-        false => None,
-    };
-    // 标签和「+」放得下的宽度。
+    let mut end = header.right();
+    if controls.w > 0.0 && overlaps_header(controls) && controls.x < end {
+        end = controls.x - TAB_GAP;
+    }
+    let layout = &app.layout;
+    let tools = [
+        layout.sidebar_button,
+        layout.terminal_button,
+        layout.other_terminal_button,
+        layout.settings_button,
+    ];
+    if let Some(tool_left) = tools
+        .iter()
+        .filter(|rect| rect.w > 0.0 && overlaps_header(**rect))
+        .map(|rect| rect.x)
+        .min_by(f32::total_cmp)
+        && tool_left < end
+    {
+        end = tool_left - TAB_GAP;
+    }
+    draw_header_in(app, frame, header, left, end);
+}
+
+/// 在 `header` 这一行、`left..end` 的横向范围内绘制终端标签栏的内容。
+fn draw_header_in(app: &mut App, frame: &mut Frame<'_>, header: Rect, left: f32, end: f32) {
+    app.note_stop_button();
+    let palette = std::sync::Arc::clone(&app.palette);
+    let p = &*palette;
+    let y = header.y + (header.h - TAB_H) / 2.0;
+    let button_y = header.y + (header.h - BUTTON) / 2.0;
+    let vertical = app.terminal_tab_list().is_some();
+    let shell_menu = app.terminal_menu_shown();
+    let run = run_buttons(app, frame, left, end - BUTTONS_END, button_y);
     let rest = if vertical {
-        tools_x
+        end - BUTTONS_END
     } else {
-        run.map_or(tools_x, |[menu, ..]| menu.x)
+        run.map_or(end - BUTTONS_END, |[menu, ..]| menu.x)
     } - TAB_GAP;
     let room = rest - left;
-    let room = if vertical || aux {
+    let room = if vertical {
         room
     } else if shell_menu {
         room - 2.0 * (TAB_GAP + BUTTON)
@@ -824,7 +982,9 @@ fn draw_header(app: &mut App, frame: &mut Frame<'_>, card: Rect) {
     };
     let area = Rect::new(left, header.y, room.max(0.0), header.h).intersect(header);
     let (new_x, mut hits) = tabs::draw_header_tabs(app, frame, area, y);
-    if !vertical && !aux {
+    let dock = app.terminal.group_dock(app.terminal.group_at);
+    let new_shown = !vertical && !(dock == app.right_dock() && !app.terminal.dock_has_tabs(dock));
+    if new_shown {
         let new = Rect::new(new_x, button_y, BUTTON, BUTTON);
         if app.pointer.hover == Hover::TerminalHeader(HeaderHit::New) {
             frame.rect_clipped(new, RADIUS_ROW, p.hover, header);
@@ -848,94 +1008,6 @@ fn draw_header(app: &mut App, frame: &mut Frame<'_>, card: Rect) {
             hits.push((menu, HeaderHit::ShellMenu));
         }
     }
-
-    if let Some(reopen) = reopen.filter(|_| reopen_shown) {
-        let on = app.pointer.hover == Hover::TerminalHeader(HeaderHit::SearchDialog);
-        draw_button(frame, p, reopen, header, on, false);
-        icons::external(frame, center(reopen), p.text_muted, header);
-        hits.push((reopen, HeaderHit::SearchDialog));
-    }
-    if let Some(fold) = reopen.filter(|_| fold_shown) {
-        let on = app.pointer.hover == Hover::TerminalHeader(HeaderHit::OutlineFold);
-        draw_button(frame, p, fold, header, on, false);
-        workspace::outline::draw_fold_icon(app, frame, fold, header);
-        hits.push((fold, HeaderHit::OutlineFold));
-    }
-
-    // 拆分当前的终端：面板在下方时左右排，在右侧时上下排，图标画的是拆开以后的排法。
-    if let Some(split) = split {
-        if app.pointer.hover == Hover::TerminalHeader(HeaderHit::Split) {
-            frame.rect_clipped(split, RADIUS_ROW, p.hover, header);
-        }
-        if app.terminal_group_right() {
-            icons::single_column(frame, center(split), p.text_muted, header);
-        } else {
-            icons::split(frame, center(split), p.text_muted, header);
-        }
-        hits.push((split, HeaderHit::Split));
-    }
-    if !actions {
-        app.hits.terminal = hits;
-        return;
-    }
-
-    if let Some(editor) = editor {
-        let enabled = app.terminal.tab().is_some();
-        let hovered = enabled && app.pointer.hover == Hover::TerminalHeader(HeaderHit::Editor);
-        draw_button(frame, p, editor, header, hovered, false);
-        let color = if enabled { p.text_muted } else { p.text_dim };
-        icons::to_editor(
-            frame,
-            center(editor),
-            app.terminal_group_right(),
-            color,
-            header,
-        );
-        if enabled {
-            hits.push((editor, HeaderHit::Editor));
-        }
-    }
-
-    // 最大化或还原面板，图标绘制的是点下去以后的样子。
-    if let Some(maximize) = maximize {
-        if app.pointer.hover == Hover::TerminalHeader(HeaderHit::Maximize) {
-            frame.rect_clipped(maximize, RADIUS_ROW, p.hover, header);
-        }
-        if app.terminal.dock(dock).maximized {
-            icons::shrink(frame, center(maximize), p.text_muted, header);
-        } else {
-            icons::expand(frame, center(maximize), p.text_muted, header);
-        }
-        hits.push((maximize, HeaderHit::Maximize));
-    }
-
-    // 切换面板的位置（编辑区右边或下面）；显示辅助标签时把辅助标签整体移到另一个辅助栏。图标
-    // 绘制的是点下去以后的位置。
-    if let Some(position) = position {
-        if app.pointer.hover == Hover::TerminalHeader(HeaderHit::Position) {
-            frame.rect_clipped(position, RADIUS_ROW, p.hover, header);
-        }
-        let center = (position.x + BUTTON / 2.0, position.y + BUTTON / 2.0);
-        let right = match shown_aux {
-            Some(tab) => app.aux_tab_right(tab),
-            None => app.terminal_group_right(),
-        };
-        icons::panel(frame, center, !right, p.text_muted, header);
-        hits.push((position, HeaderHit::Position));
-    }
-
-    // 最右端：收起面板，箭头朝面板收进去的那一边。
-    if app.pointer.hover == Hover::TerminalHeader(HeaderHit::Hide) {
-        frame.rect_clipped(hide, RADIUS_ROW, p.hover, header);
-    }
-    let toward = if app.terminal_group_right() {
-        icons::Direction::Right
-    } else {
-        icons::Direction::Down
-    };
-    let center = (hide.x + BUTTON / 2.0, hide.y + BUTTON / 2.0);
-    icons::collapse(frame, center, toward, p.text_muted, header);
-    hits.push((hide, HeaderHit::Hide));
     if let Some(run) = run {
         draw_run_buttons(app, frame, run, header, &mut hits);
     }
@@ -1161,7 +1233,7 @@ fn draw_terminal_tab(
         );
         frame.rect_clipped(at, TAB_DOT / 2.0, dot, clip);
     }
-    let close = workspace::top_bar::tab_close(rect);
+    let close = workspace::top_bar::tab_close(rect, winc_config::TabCloseButtonPosition::Right);
     if active || hovered {
         let on = app.pointer.hover == Hover::TerminalHeader(HeaderHit::Close(i));
         workspace::top_bar::draw_tab_close(frame, p, close, on, clip);

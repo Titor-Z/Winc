@@ -2,6 +2,7 @@
 //! 日志。
 
 use crate::app::git::panel::{PANEL_HEADER, PanelHit};
+use crate::app::terminal::HeaderHit;
 use crate::view::*;
 
 /// 标题行中按钮的边长（逻辑像素），与终端面板标题行的按钮相同。
@@ -28,19 +29,25 @@ pub(in crate::view) fn draw_git_panel(app: &mut App, frame: &mut Frame<'_>) {
     let card = app.layout.git_panel;
     let p = &*app.palette;
     frame.surface(card, p.editor_bg);
-    let header = Rect::new(card.x, card.y, card.w, PANEL_HEADER);
     let mut hits = Vec::new();
-    let buttons = draw_buttons(app, frame, header, &mut hits);
-    draw_tabs(
-        app,
-        frame,
-        Rect::new(header.x, header.y, buttons - header.x, header.h),
-        &mut hits,
-    );
-    frame.rect(
-        Rect::new(card.x, header.bottom() - 1.0, card.w, 1.0),
-        p.separator,
-    );
+    let in_dock = app.view_placement(crate::app::AuxTab::GitHistory)
+        != crate::app::workspace::aux_tabs::ViewPlacement::Left;
+    if !in_dock {
+        // 在左侧栏时没有停靠栏的胶囊行，保留自己的标题行；停靠在右侧/底部时日志标签和操作
+        // 都在顶部那一行里，内容直接铺满卡片。
+        let header = Rect::new(card.x, card.y, card.w, PANEL_HEADER);
+        let buttons = draw_buttons(app, frame, header, &mut hits);
+        draw_tabs(
+            app,
+            frame,
+            Rect::new(header.x, header.y, buttons - header.x, header.h),
+            &mut hits,
+        );
+        frame.rect(
+            Rect::new(card.x, header.bottom() - 1.0, card.w, 1.0),
+            p.separator,
+        );
+    }
     // 正在隐藏时画出来的位置不记下：面板正在滑走，点击落到下面的部件上。
     let shown = app.git_panel_shown();
     if shown {
@@ -58,7 +65,17 @@ pub(in crate::view) fn draw_git_panel(app: &mut App, frame: &mut Frame<'_>) {
     }
 }
 
-/// 绘制标题行右端的按钮：「移至编辑区」、最大化或还原、隐藏；返回最左一个按钮左边的横坐标。
+/// 在停靠面板顶部面板栏的胶囊右侧绘制 Git 历史的日志标签。
+pub(in crate::view) fn draw_dock_tabs(
+    app: &App,
+    frame: &mut Frame<'_>,
+    area: Rect,
+    hits: &mut Vec<(Rect, PanelHit)>,
+) {
+    draw_tabs(app, frame, area, hits);
+}
+
+/// 绘制标题行右端的按钮：最大化或还原、隐藏；返回最左一个按钮左边的横坐标。
 fn draw_buttons(
     app: &App,
     frame: &mut Frame<'_>,
@@ -71,7 +88,7 @@ fn draw_buttons(
         let x = header.right() - 8.0 - (i + 1) as f32 * BUTTON - i as f32 * GAP;
         Rect::new(x, y, BUTTON, BUTTON)
     };
-    let items = [PanelHit::Hide, PanelHit::Maximize, PanelHit::ToEditor];
+    let items = [PanelHit::Hide, PanelHit::Maximize];
     for (i, hit) in items.into_iter().enumerate() {
         let rect = slot(i);
         let on = app.pointer.hover == Hover::GitPanel(hit);
@@ -82,7 +99,7 @@ fn draw_buttons(
             PanelHit::Hide => icons::collapse(frame, c, icons::Direction::Down, color, header),
             PanelHit::Maximize if app.git.panel.full => icons::shrink(frame, c, color, header),
             PanelHit::Maximize => icons::expand(frame, c, color, header),
-            _ => icons::external(frame, c, color, header),
+            _ => continue,
         }
         hits.push((rect, hit));
     }
@@ -134,10 +151,12 @@ fn draw_tabs(app: &App, frame: &mut Frame<'_>, area: Rect, hits: &mut Vec<(Rect,
         let tab = Rect::new(x, y, *w, BUTTON);
         let close_x = tab.right() - TAB_INNER - TAB_CLOSE;
         let close = Rect::new(close_x, y + 4.0, TAB_CLOSE, BUTTON - 8.0);
-        let hovered = matches!(
-            app.pointer.hover,
-            Hover::GitPanel(PanelHit::Tab(t) | PanelHit::Close(t)) if t == i
-        );
+        let hovered = match app.pointer.hover {
+            Hover::GitPanel(hit) | Hover::TerminalHeader(HeaderHit::Git(hit)) => {
+                matches!(hit, PanelHit::Tab(t) | PanelHit::Close(t) if t == i)
+            }
+            _ => false,
+        };
         let fill = if i == shown {
             Some(p.selected_inactive)
         } else if hovered {
@@ -166,7 +185,8 @@ fn draw_tabs(app: &App, frame: &mut Frame<'_>, area: Rect, hits: &mut Vec<(Rect,
             area,
         );
         if hovered || i == shown {
-            let on = app.pointer.hover == Hover::GitPanel(PanelHit::Close(i));
+            let on = app.pointer.hover == Hover::GitPanel(PanelHit::Close(i))
+                || app.pointer.hover == Hover::TerminalHeader(HeaderHit::Git(PanelHit::Close(i)));
             if on {
                 frame.rect_clipped(close, RADIUS_ROW, p.hover, area);
             }

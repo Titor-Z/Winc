@@ -1069,6 +1069,10 @@ pub struct Picker {
     pub(crate) vim_list: Option<crate::app::vim::VimList>,
     /// 分支选择器、位置选择器的展开位置。
     pub(crate) anchor: GitAnchor,
+    /// 从侧栏分支胶囊展开选择器时，胶囊在左侧栏还是右侧视图区。
+    pub(crate) sidebar_picker_right: bool,
+    /// 从底部视图区分支胶囊展开选择器。
+    pub(crate) sidebar_picker_bottom: bool,
     /// 「与分支比较…」选中的仓库根目录与文件路径，选择分支后用于打开差异；两者相同时比较整个
     /// 分支。
     pub(crate) compare_file: Option<(PathBuf, PathBuf)>,
@@ -1121,6 +1125,8 @@ impl Default for Picker {
             remote: None,
             vim_list: None,
             anchor: GitAnchor::Branch,
+            sidebar_picker_right: false,
+            sidebar_picker_bottom: false,
             compare_file: None,
             height: None,
             motion: None,

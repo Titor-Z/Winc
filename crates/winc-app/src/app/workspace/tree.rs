@@ -383,10 +383,12 @@ impl App {
             return;
         }
         let (x, y) = self.pointer.mouse;
-        let segment = matches!(self.hover_at(x, y), Hover::TreeRow(_))
-            .then(|| self.tree_row_at(y))
-            .flatten()
-            .and_then(|row| self.tree_segment_at(row, x));
+        let segment = self.with_pointer_sidebar_layout(x, y, |app| {
+            matches!(app.hover_at(x, y), Hover::TreeRow(_))
+                .then(|| app.tree_row_at(y))
+                .flatten()
+                .and_then(|row| app.tree_segment_at(row, x))
+        });
         if segment != self.panels.tree.hover_segment {
             self.panels.tree.hover_segment = segment;
             self.request_redraw();
@@ -407,6 +409,7 @@ impl App {
             (true, SidebarView::Files) => Focus::Tree,
             (true, SidebarView::Search) => Focus::GlobalQuery,
             (true, SidebarView::Commit) => self.commit_view_focus(),
+            (true, SidebarView::GitHistory) => Focus::GitPanel,
             (false, _) => Focus::Editor,
         };
         self.set_focus(focus);
@@ -818,7 +821,7 @@ impl App {
         let depth = ws.selected.map(|index| ws.rows()[index].depth);
 
         // 侧栏显示搜索时文件树不在屏幕上，只展开、选中，切回文件树时再滚动到该处。
-        if self.panels.sidebar.view == SidebarView::Search {
+        if self.active_sidebar_view() == Some(SidebarView::Search) {
             return;
         }
 

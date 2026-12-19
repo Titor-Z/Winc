@@ -11,7 +11,7 @@ impl App {
     /// 监视可靠时变化都由通知即时刷新（通知过多时监视改报整体重扫），不定时运行 `git`。补查只
     /// 读取状态，不读取分支、储藏，也不访问远程仓库。
     pub(in crate::app) fn git_status_tick(&mut self, now: Instant) -> Option<Instant> {
-        let visible = self.commit_shown()
+        let visible = self.commit_visible()
             || self.git_panel_shown()
             || self
                 .editor

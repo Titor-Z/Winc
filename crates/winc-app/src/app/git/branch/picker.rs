@@ -1,4 +1,4 @@
-//! 分支选择器：从提交视图的分支行就地展开，或者从状态栏的分支名往上展开，两处是同一个面板。
+//! 分支选择器：从提交视图的分支行就地展开，或者从侧栏项目名右侧的分支胶囊往下展开，两处是同一个面板。
 //!
 //! 搜索框下面是一排拉取、推送、获取（按住 ⌥ 时拉取换成拉取并变基），其下依次是最近使用、本地分支和
 //! 可以展开的远程分支，分支名按 `/` 分层，只展开当前分支所在的目录。同一个分支只列一次：本地分支一
@@ -37,8 +37,8 @@ pub enum GitAnchor {
     Branch,
     /// 提交视图的位置行下方。
     Location,
-    /// 状态栏的分支名上方：侧栏收起、看着文件视图时也能切换分支和同步。
-    Status,
+    /// 侧栏项目名右侧的分支胶囊下方：看着文件视图时也能切换分支和同步。
+    Sidebar,
     /// Git 日志的分支筛选按钮下方。
     Log,
     /// 新建分支或工作树表单的「基于」字段。
@@ -102,9 +102,9 @@ pub const GIT_PICKER_ACTIONS_TOP: f32 = 4.0;
 /// 操作一段下方分隔线占的高度（逻辑像素）：线在正中，上下各留 2；加上各行底色上下各缩的 1，
 /// 线到两边底色的距离相等。
 pub const GIT_PICKER_ACTIONS_END: f32 = 5.0;
-/// 从状态栏展开时面板的宽度（逻辑像素）：和默认宽度的侧栏里从分支行展开时一样宽（侧栏 300
-/// 减去两边各 8 的边距）。
-const STATUS_PICKER_W: f32 = crate::theme::DEFAULT_PANEL_WIDTH - 16.0;
+/// 从侧栏分支胶囊展开时面板的宽度（逻辑像素）：和默认宽度的侧栏里从分支行展开时一样宽（侧栏
+/// 300 减去两边各 8 的边距）。
+const SIDEBAR_PICKER_W: f32 = crate::theme::DEFAULT_PANEL_WIDTH - 16.0;
 
 /// 分支选择器的一行。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -388,6 +388,19 @@ impl App {
         })
     }
 
+    /// 分支选择器的触发按钮：从侧栏分支胶囊展开时按打开时记下的所在区域取对应的胶囊矩形，
+    /// 不根据当前指针重新推断，避免指针移开后落到左侧栏的命中。
+    fn picker_branch_hit(&self) -> Option<Rect> {
+        let picker = &self.overlays.picker;
+        if picker.sidebar_picker_bottom {
+            self.hits.bottom_branch
+        } else if picker.sidebar_picker_right {
+            self.hits.right_branch
+        } else {
+            self.hits.branch
+        }
+    }
+
     /// 把面板摆到触发它的按钮下方，左右和提交视图的行对齐。放不下全部行时滚动。
     pub(in crate::app) fn place_git_picker(&mut self) {
         if !self.overlays.picker.open || !self.picker_is_git() {
@@ -444,19 +457,21 @@ impl App {
             self.layout.picker = Rect::new(x, y, w, h);
             return;
         }
-        if self.overlays.picker.anchor == GitAnchor::Status {
-            // 从状态栏往上展开：底边贴着分支名的上沿，右边和它对齐，放不下时往左挪。
-            let Some(&(item, _)) =
-                (self.hits.status.iter()).find(|(_, i)| *i == crate::app::StatusItem::Branch)
-            else {
+        if self.overlays.picker.anchor == GitAnchor::Sidebar {
+            // 从侧栏项目名右边的分支胶囊往下展开：上沿贴着胶囊的下沿，左边和它对齐，放不下时
+            // 往左挪。
+            let Some(item) = self.picker_branch_hit() else {
                 return;
             };
-            let bottom = item.y - GIT_PICKER_GAP;
-            let room = bottom - crate::theme::TOP_BAR_END;
-            let w = STATUS_PICKER_W.min(most);
+            let y = item.bottom() + GIT_PICKER_GAP;
+            let room = (window.bottom() - 16.0 - y).max(chrome + PICKER_ROW);
+            let w = SIDEBAR_PICKER_W.min(most);
             let h = height(chrome + list(room));
-            let x = (item.right() - w).min(window.right() - 8.0 - w).max(8.0);
-            self.layout.picker = Rect::new(x, bottom - h, w, h);
+            let x = item.x.clamp(
+                window.x + 8.0,
+                (window.right() - 8.0 - w).max(window.x + 8.0),
+            );
+            self.layout.picker = Rect::new(x, y, w, h);
             return;
         }
         let (row, bottom) = if self.picker_filters_log() {
@@ -470,11 +485,8 @@ impl App {
             (button, self.log_parts().list.bottom() - 8.0)
         } else {
             let parts = self.commit_parts();
-            let row = match self.overlays.picker.anchor {
-                GitAnchor::Location => parts.location.unwrap_or(parts.branch),
-                _ => parts.branch,
-            };
-            let sidebar = self.layout.sidebar;
+            let row = parts.branch;
+            let sidebar = self.commit_panel_rect();
             (row, sidebar.bottom() - (row.x - sidebar.x))
         };
         let y = row.bottom() + GIT_PICKER_GAP;
@@ -501,13 +513,11 @@ impl App {
             )
         };
         match self.overlays.picker.anchor {
-            GitAnchor::Status => {
-                let item =
-                    (self.hits.status.iter()).find(|(_, i)| *i == crate::app::StatusItem::Branch);
-                item.map_or((rect.right(), rect.bottom()), |(item, _)| {
-                    toward(item.x + item.w / 2.0, rect.bottom())
-                })
-            }
+            GitAnchor::Sidebar => self
+                .picker_branch_hit()
+                .map_or((rect.right(), rect.y), |item| {
+                    toward(item.x + item.w / 2.0, rect.y)
+                }),
             GitAnchor::FormBase => {
                 let field = self.dialog_layout().base;
                 let y = if rect.y >= field.y {
@@ -688,16 +698,14 @@ impl App {
         }
     }
 
-    /// 命令「Git：切换分支…」：提交视图开着时从分支行展开分支选择器，否则从状态栏的分支名；状态栏
-    /// 也保存时先打开提交视图。
+    /// 命令「Git：切换分支…」：提交视图开着时从分支行展开分支选择器，否则从侧栏的分支胶囊；
+    /// 侧栏隐藏着时先打开提交视图。
     pub(in crate::app) fn switch_branch_from_command(&mut self) {
-        if self.commit_shown() {
+        if self.commit_visible() {
             return self.open_branch_picker(GitAnchor::Branch);
         }
-        let on_status =
-            (self.hits.status.iter()).any(|(_, i)| *i == crate::app::StatusItem::Branch);
-        if on_status {
-            return self.open_branch_picker(GitAnchor::Status);
+        if self.any_branch_hit().is_some() {
+            return self.open_branch_picker(GitAnchor::Sidebar);
         }
         self.show_commit();
         self.open_branch_picker(GitAnchor::Branch);
@@ -721,6 +729,10 @@ impl App {
             self.overlays.picker.compare_file = None;
         }
         self.overlays.picker.anchor = anchor;
+        if anchor == GitAnchor::Sidebar {
+            self.overlays.picker.sidebar_picker_right = self.sidebar_hits_on_right();
+            self.overlays.picker.sidebar_picker_bottom = self.sidebar_hits_on_bottom();
+        }
         if anchor == GitAnchor::FormBase {
             self.overlays.picker.form_branch_folders.clear();
             self.ime.field_preedit.clear();

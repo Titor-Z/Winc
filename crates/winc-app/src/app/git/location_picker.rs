@@ -127,11 +127,6 @@ impl App {
         usable.count() >= 2
     }
 
-    /// 面板是否正在列出仓库。
-    pub(crate) fn picker_lists_repositories(&self) -> bool {
-        self.picker_lists_locations() && self.git.location_all
-    }
-
     /// 面板是否正在列出当前仓库的工作树。
     pub(crate) fn picker_lists_worktrees(&self) -> bool {
         self.picker_lists_locations() && !self.git.location_all

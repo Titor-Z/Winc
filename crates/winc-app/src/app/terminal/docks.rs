@@ -23,6 +23,14 @@ impl Dock {
             Self::Other => Self::Primary,
         }
     }
+
+    /// 在 `Dock::ALL` 中的下标，用于按区域保存命中数据。
+    pub(crate) fn index(self) -> usize {
+        match self {
+            Self::Primary => 0,
+            Self::Other => 1,
+        }
+    }
 }
 
 /// 一个停靠面板的展开状态、最大化状态及其动画。
@@ -154,8 +162,7 @@ impl App {
     /// 状态栏是否有另一侧面板的开关：该面板中有终端（终端模块开着时），或者放着辅助标签。面板
     /// 收起后从这里展开，不必先打开默认面板。
     pub(crate) fn other_terminal_button(&self) -> bool {
-        (self.terminal_enabled() && self.terminal.dock_has_tabs(Dock::Other))
-            || self.has_aux_tabs_in(Dock::Other)
+        true
     }
 
     /// 是否把默认面板放在编辑区右边（`terminal.position` 为 `"right"`）。
@@ -326,19 +333,67 @@ impl App {
         self.request_redraw();
     }
 
-    /// 切换另一侧面板并在展开后恢复该处的焦点。
+    /// 在停靠栏 `dock` 中切回「终端」胶囊：不新建终端，只显示该栏已有的终端（没有终端时是
+    /// 空白）。
+    pub(in crate::app) fn show_terminal_in_dock(&mut self, dock: Dock) {
+        self.terminal.panel_hidden_to_editor = false;
+        self.hide_aux_tab(dock);
+        self.reveal_terminal_dock(dock);
+        if !self.terminal.dock(dock).open {
+            self.set_dock_open(dock, true);
+        }
+        if dock == self.bottom_dock() && self.terminal.height <= 0.0 {
+            self.terminal.height = DEFAULT_HEIGHT;
+        }
+        if !self.terminal.dock_has_tabs(dock) && self.terminal.want.is_empty() {
+            let group = self.ensure_terminal_dock_group(dock);
+            self.blur_terminal_tab();
+            self.rotate_terminal_group(group);
+            self.new_terminal_tab();
+            return;
+        }
+        self.set_focus(Focus::Terminal);
+        self.reset_blink();
+        self.relayout();
+        self.request_redraw();
+    }
+
+    /// 切换右侧视图区并在展开后恢复该处的焦点；空面板展开时显示空白和拖放提示。
     pub(in crate::app) fn toggle_other_terminal_dock(&mut self) {
-        if self.terminal.other.open {
-            self.set_dock_open(Dock::Other, false);
-        } else if self.terminal.dock_has_tabs(Dock::Other) {
-            self.reveal_terminal_dock(Dock::Other);
-            self.set_dock_open(Dock::Other, true);
-            self.focus_terminal_dock(Dock::Other);
-            self.start_terminal();
-        } else if self.has_aux_tabs_in(Dock::Other) {
-            // 只放着辅助标签：显示最后一个辅助标签。
-            if let Some(&tab) = self.aux_tabs_in(Dock::Other).last() {
-                self.show_aux_tab(tab);
+        let dock = self.right_dock();
+        if self.terminal.dock(dock).open {
+            self.set_dock_open(dock, false);
+        } else if self.dock_has_tabs_or_views(dock) {
+            if let Some(active) = self.active_right_view() {
+                self.reveal_aux_panel(dock);
+                self.set_dock_open(dock, true);
+                self.set_focus(match active {
+                    crate::app::AuxTab::Files => Focus::Tree,
+                    crate::app::AuxTab::Search => Focus::GlobalQuery,
+                    crate::app::AuxTab::Commit => self.commit_view_focus(),
+                    crate::app::AuxTab::Outline => Focus::Outline,
+                    crate::app::AuxTab::Result(_) => Focus::SearchDock,
+                    crate::app::AuxTab::GitHistory => Focus::GitPanel,
+                });
+            } else if self.has_aux_tabs_in(dock) {
+                if let Some(&tab) = self.aux_tabs_in(dock).last() {
+                    self.show_aux_tab(tab);
+                }
+            } else {
+                self.reveal_terminal_dock(dock);
+                if let Some(group) = self.terminal.last_dock_group(dock) {
+                    self.focus_terminal_group(group);
+                }
+                self.set_dock_open(dock, true);
+                self.focus_terminal_dock(dock);
+                self.start_terminal();
+            }
+        } else {
+            // 空视图区：保持空白，但把面板打开，显示拖放提示。
+            self.reveal_terminal_dock(dock);
+            self.ensure_terminal_dock_group(dock);
+            if !self.terminal.dock(dock).open {
+                self.set_dock_open(dock, true);
             }
         }
         self.reset_blink();
@@ -346,11 +401,17 @@ impl App {
         self.request_redraw();
     }
 
+    /// 面板里有终端或视图标签。
+    fn dock_has_tabs_or_views(&self, dock: Dock) -> bool {
+        self.terminal.dock_has_tabs(dock) || self.has_aux_tabs_in(dock)
+    }
+
     /// 面板 `dock` 里有东西可显示：终端（含等着建的和排队的运行）、辅助标签，或者是拖动时临时
     /// 展开的默认面板。空的面板不应开着，见 [`Self::collapse_empty_docks`]。
     pub(in crate::app) fn dock_in_use(&self, dock: Dock) -> bool {
         let t = &self.terminal;
-        t.dock_has_tabs(dock)
+        dock == self.right_dock()
+            || t.dock_has_tabs(dock)
             || self.has_aux_tabs_in(dock)
             || (dock == Dock::Primary && t.drag_opened)
     }
@@ -463,7 +524,14 @@ impl App {
     pub(in crate::app) fn focus_maximized_dock(&mut self, dock: Dock) {
         match self.shown_aux_tab_in(dock) {
             Some(crate::app::AuxTab::Result(_)) => self.set_focus(Focus::SearchDock),
+            Some(crate::app::AuxTab::GitHistory) => self.set_focus(Focus::GitPanel),
             Some(crate::app::AuxTab::Outline) => self.set_focus(Focus::Outline),
+            Some(crate::app::AuxTab::Files) => self.set_focus(Focus::Tree),
+            Some(crate::app::AuxTab::Search) => self.set_focus(Focus::GlobalQuery),
+            Some(crate::app::AuxTab::Commit) => {
+                let focus = self.commit_view_focus();
+                self.set_focus(focus);
+            }
             None => self.focus_terminal_dock(dock),
         }
     }

@@ -1,4 +1,5 @@
-//! 侧栏的提交视图：标题行与工具按钮、Git 上下文（位置、分支和同步）、说明条（合并、变基暂停时）、
+//! 侧栏的提交视图：标题行（左边是分支按钮和同步控件，右端是「刷新」「⋯」）、说明条（合并、变基
+//! 暂停时）、
 //! 分组并按目录排成树的改动列表，以及底部的提交卡片（多行提交信息、「修改上次提交」、写明提交
 //! 范围的「提交 ⌄」拆分按钮）；没有更改时空状态下面是下一步，底部是还没推送的上一次提交。
 //!
@@ -19,8 +20,8 @@ use crate::app::animation::stage;
 use crate::app::git::log::display_local;
 use crate::app::{
     ActionStrip, COMMIT_ROW, CommitGroup, CommitLabels, CommitName, CommitOverflow, CommitParts,
-    CommitRow, CommitRows, CommitScope, CommitTarget, Focus, LabelCause, LabelView, MESSAGE_LINE,
-    MESSAGE_PAD, PeekView, StashLine, SyncState, WorktreeLine,
+    CommitRow, CommitRows, CommitScope, CommitTarget, Focus, LabelCause, LabelView, MARGIN,
+    MESSAGE_LINE, MESSAGE_PAD, PeekView, StashLine, SyncState, WorktreeLine,
 };
 use crate::icons::Direction;
 use crate::view::workspace::diagnostics::draw_diag_wave;
@@ -57,9 +58,6 @@ use worktrees::*;
 
 /// Git 上下文按钮里文字右边到按钮右边的宽度（逻辑像素）：空隙加下拉箭头。
 const CONTEXT_PICK_TAIL: f32 = 18.0;
-/// 上下文一行中跟在分隔符之后的按钮里，图标中心和文字左边离按钮左边的距离（逻辑像素）：
-/// 图标 12 宽，左右各留 6。
-const LOCATION_LEAD: (f32, f32) = (12.0, 24.0);
 /// 同步控件里提交数左边的留白（逻辑像素）。
 const SYNC_TEXT_LEFT: f32 = 8.0;
 /// 「修改上次提交」的勾选框中心离那一段左边的距离（逻辑像素）：边长 12 的勾选框左边留 1。
@@ -80,8 +78,10 @@ pub(in crate::view) fn draw_commit(app: &mut App, frame: &mut Frame<'_>) -> Opti
     app.track_stash_height();
     app.track_worktree_height();
     app.sections_tracked();
-    let row = app.commit_parts().branch;
-    let width = message_area(app, Rect::new(row.x, 0.0, row.w, 0.0)).w;
+    // 提交信息框和卡片同宽：分支按钮只占标题行左侧，不能让输入框跟着变窄。
+    let header = app.commit_parts().header;
+    let inner_w = (header.w - 2.0 * MARGIN).max(0.0);
+    let width = message_area(app, Rect::new(header.x + MARGIN, 0.0, inner_w, 0.0)).w;
     let focused = app.focus == Focus::CommitMessage;
     let mut field = std::mem::take(&mut app.git.commit.message);
     let wrap = wrap_area_field(app, frame, width, &mut field, focused);
@@ -159,7 +159,7 @@ pub(in crate::view) fn draw_commit(app: &mut App, frame: &mut Frame<'_>) -> Opti
     if let Some(rows) = app.history_rows_area() {
         let scroll = drawn_scroll(app.git.commit.history.scroll);
         let content = app.history_max_scroll() + rows.h;
-        let track = rows.intersect(app.layout.sidebar);
+        let track = rows.intersect(app.commit_panel_rect());
         draw_scrollbar(
             app,
             frame,
@@ -687,7 +687,7 @@ fn draw_list_fade(app: &App, frame: &mut Frame<'_>, list: Rect, rest: f32) {
     }
     let edge = Rect::new(list.x, list.bottom() - TAB_FADE, list.w, TAB_FADE);
     let color = app.palette.sidebar_bg;
-    frame.within(list.intersect(app.layout.sidebar), |frame| {
+    frame.within(list.intersect(app.commit_panel_rect()), |frame| {
         frame.with_opacity(strength, |frame| fade_up(app, frame, edge, color));
     });
 }
@@ -902,7 +902,7 @@ fn draw_compose(
     wrap: AreaWrap,
     hits: &mut Vec<(Rect, CommitTarget)>,
 ) -> Option<Rect> {
-    let panel = app.layout.sidebar;
+    let panel = app.commit_panel_rect();
     let mut leaving = Vec::new();
     let hits = if app.commit_compose_shown() {
         hits
@@ -922,7 +922,7 @@ fn draw_card(
 ) -> Option<Rect> {
     let card = parts.card?;
     let p = &*app.palette;
-    let panel = app.layout.sidebar;
+    let panel = app.commit_panel_rect();
     let focused = app.focus == Focus::CommitMessage;
     field_box(app, frame, card, p.sidebar_bg, focused, false);
     // 框高过渡途中文字按过渡结束后的高度排版，只绘制在当前的框内，行的位置和滚动量不随框高变化。

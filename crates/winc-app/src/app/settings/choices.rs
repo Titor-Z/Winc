@@ -184,6 +184,16 @@ impl App {
         self.request_redraw();
     }
 
+    /// 设置编辑器标签关闭按钮的位置，立即生效并写回配置。
+    pub(in crate::app) fn set_tab_close_position(
+        &mut self,
+        position: winc_config::TabCloseButtonPosition,
+    ) {
+        self.config.tab_close_button_position = Some(position);
+        self.save_config();
+        self.request_redraw();
+    }
+
     /// 设置文件树的排序方式（`tree.sortOrder`），立即重排当前文件树并写入配置文件。
     pub(in crate::app) fn set_tree_sort_order(&mut self, choice: winc_config::TreeSortOrder) {
         self.config.tree_sort_order = Some(choice);

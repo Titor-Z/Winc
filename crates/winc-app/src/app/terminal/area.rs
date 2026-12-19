@@ -228,7 +228,10 @@ impl App {
     /// 为所有仍开着且含辅助标签的面板补回宿主栏（如清理空终端栏之后）。
     pub(in crate::app) fn ensure_open_aux_dock_groups(&mut self) {
         for dock in Dock::ALL {
-            if self.has_aux_tabs_in(dock) && self.terminal.dock(dock).open {
+            if (self.has_aux_tabs_in(dock)
+                || (dock == self.right_dock() && self.terminal.dock(dock).open))
+                && self.terminal.dock(dock).open
+            {
                 self.ensure_terminal_dock_group(dock);
             }
         }
@@ -315,6 +318,10 @@ impl App {
         });
         self.place_terminal_editor_document(document, drop);
         self.tidy_terminal_groups();
+        if !self.terminal.dock_has_tabs(Dock::Primary) && !self.terminal.dock_has_tabs(Dock::Other)
+        {
+            self.terminal.panel_hidden_to_editor = true;
+        }
         self.activate_editor_terminal();
         self.relayout();
         self.remember_session();
@@ -383,6 +390,7 @@ impl App {
             }
         };
         self.terminal.place_tab(to, tab, slot);
+        self.terminal.panel_hidden_to_editor = false;
         self.rotate_terminal_group(to);
         self.tidy_terminal_groups();
         let dock = self.terminal.group_dock(self.terminal.group_at);

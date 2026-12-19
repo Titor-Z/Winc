@@ -41,8 +41,8 @@ impl TreeTool {
 }
 
 /// 项目名（含箭头）所占宽度的下限（逻辑像素）：侧栏最窄时仍要露出名字的开头和折叠箭头，
-/// 工具栏不占用这部分宽度。
-pub const TREE_NAME_MIN: f32 = 48.0;
+/// 并为右侧的分支胶囊留出位置。工具栏不占用这部分宽度。
+pub const TREE_NAME_MIN: f32 = 32.0;
 
 /// 返回文件树工具栏的按钮布局：位于项目名所在行的右端，从左到右依次是新建文件、新建目录、刷新、
 /// 全部折叠、定位。
@@ -135,6 +135,8 @@ pub enum SidebarView {
     ///
     /// 只在 Git 模块开着、目录在仓库里时有。
     Commit,
+    /// Git 历史（日志和文件历史）。
+    GitHistory,
 }
 
 impl SidebarView {
@@ -148,6 +150,10 @@ impl SidebarView {
             SidebarView::Commit => {
                 with_key(t!("workspace-sidebar-commit"), Some(Action::ShowCommit))
             }
+            SidebarView::GitHistory => with_key(
+                t!("workspace-sidebar-git-history"),
+                Some(Action::GitShowLog),
+            ),
         }
     }
 }
@@ -155,31 +161,18 @@ impl SidebarView {
 /// 总是有的两个侧栏视图。
 pub const BASE_VIEWS: [SidebarView; 2] = [SidebarView::Files, SidebarView::Search];
 
-/// 返回窗口左端窗口按钮右侧第一个按钮的左边缘：侧栏收起时是侧栏开关，展开时是侧栏顶部的「文件」
-/// 切换。
+/// 本窗口侧栏的最小宽度，`left_end` 是顶栏左端窗口按钮的右端，没有时为 0。
 ///
-/// 两个按钮里的图标宽度不同（16 和 14），因此按图标可见的左边缘对齐，而不是按按钮对齐：侧栏
-/// 收起和展开时，窗口按钮到第一个图标的距离都是 [`LEFT_BUTTONS_GAP`]。左端没有窗口按钮时按钮距
-/// 卡片左边缘 8。
-///
-/// `left_end` 是本窗口顶栏左端的窗口按钮的右端（红绿灯，或由应用绘制的窗口按钮），没有时
-/// 为 0。
-pub(in crate::layout) fn first_button_x(icon_width: f32, left_end: f32) -> f32 {
-    if left_end > 0.0 {
-        left_end + LEFT_BUTTONS_GAP - (BUTTON - icon_width) / 2.0
+/// 保证放下顶栏左端的窗口按钮（含 macOS 红绿灯）和三段视图切换（见 [`view_tabs`]）并留出
+/// 余量，同时不低于 [`MIN_PANEL_WIDTH`]。
+pub fn min_panel_width(left_end: f32) -> f32 {
+    let track = 3.0 * SEGMENT_W + 2.0 * SEGMENT_SPACING + 4.0;
+    let start = if left_end > 0.0 {
+        left_end + SEGMENT_GAP
     } else {
         ISLAND_MARGIN + 8.0
-    }
-}
-
-/// 本窗口侧栏的最小宽度，`left_end` 同 [`first_button_x`]。
-///
-/// 保证放下顶栏左端的窗口按钮（含 macOS 红绿灯）、侧栏开关和三段视图切换（见 [`view_tabs`]）
-/// 并留出余量，同时不低于 [`MIN_PANEL_WIDTH`]。
-pub fn min_panel_width(left_end: f32) -> f32 {
-    let toggle = first_button_x(icons::SIDEBAR_WIDTH, left_end) + BUTTON;
-    let track = 3.0 * SEGMENT_W + 2.0 * SEGMENT_SPACING + 4.0;
-    let needed = toggle + SEGMENT_GAP + track + 8.0 + ISLAND_GAP / 2.0 + 3.0;
+    };
+    let needed = start + track + 8.0 + ISLAND_GAP / 2.0 + 3.0;
     needed.ceil().max(MIN_PANEL_WIDTH)
 }
 
@@ -195,12 +188,13 @@ pub const SEGMENT_GAP: f32 = 6.0;
 
 /// 返回顶栏里视图切换（「文件」「搜索」以及模块提供的视图）每一段的位置，顺序同 `views`：
 /// 分段控件靠侧栏 `sidebar` 的右端（离右边 8 像素，与第二行右端的按钮对齐），侧栏窄到挨着
-/// 侧栏开关 `toggle` 时停在开关右边 [`SEGMENT_GAP`] 处，与开关垂直居中对齐。
+/// 顶栏左端的窗口按钮时停在它们右边 [`SEGMENT_GAP`] 处（`left_end` 是这些按钮的右端，
+/// 没有时为 0）。
 ///
 /// 每一段带一个显示比例（0–1），平时是 1：模块的视图出现、消失途中，对应的一段和前面的缝
 /// 按比例变窄，底槽跟着伸缩，整个控件仍靠右；超出侧栏的部分由调用方裁掉。
 pub fn view_tabs(
-    toggle: Rect,
+    left_end: f32,
     sidebar: Rect,
     views: &[(SidebarView, f32)],
 ) -> Vec<(Rect, SidebarView)> {
@@ -211,8 +205,13 @@ pub fn view_tabs(
         .enumerate()
         .map(|(i, v)| (SEGMENT_W + gap(i)) * v.1);
     let track_w = widths.sum::<f32>() + 4.0;
-    let left = (sidebar.right() - 8.0 - track_w).max(toggle.right() + SEGMENT_GAP) + 2.0;
-    let y = toggle.y + (toggle.h - SEGMENT_H) / 2.0;
+    let bound = if left_end > 0.0 {
+        left_end + SEGMENT_GAP
+    } else {
+        ISLAND_MARGIN + 8.0
+    };
+    let left = (sidebar.right() - 8.0 - track_w).max(bound) + 2.0;
+    let y = ISLAND_MARGIN + (TOP_BAR - SEGMENT_H) / 2.0;
     let mut x = left;
     views
         .iter()

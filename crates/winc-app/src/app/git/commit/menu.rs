@@ -5,14 +5,17 @@ use crate::app::PickerPart;
 use crate::keymap::Action;
 
 impl App {
-    /// 提交视图标题行「⋯」的菜单，自上而下：进行中的操作的继续、跳过和中止；拉取、推送、获取；储藏
-    /// 更改、远程仓库（见 [`branch_menu`]），提交、更改、分支、标签、工作树、仓库几个子菜单（更改一
-    /// 项的内容随视图不同）；以树形显示（排成树时打勾）、显示暂存区、显示全部仓库（有多个仓库时
-    /// 才有）、全部展开、全部折叠（已经是那样的灰显）；显示 Git 日志、显示 Git 输出。
+    /// 提交视图标题行「⋯」的菜单，自上而下：进行中的操作的继续、跳过和中止；拉取、推送、获取、
+    /// 拉取自…、推送到…、储藏更改；分支与标签、更改、仓库与工作树、远程、显示几个子菜单（更改一项
+    /// 的内容随视图不同）；Git 日志、Git 输出。
+    ///
+    /// 显示子菜单里：以树形显示（排成树时打勾）、显示暂存区、排序方式、显示全部仓库（有多个仓库
+    /// 时才有）、全部展开、全部折叠（已经是那样的灰显）。
     pub(in crate::app) fn commit_more_menu(
         &self,
     ) -> Vec<crate::app::input::context_menu::MenuEntry> {
-        use crate::app::input::context_menu::MenuEntry;
+        use crate::app::git::branch::RemoteOp;
+        use crate::app::input::context_menu::{MenuCommand, MenuEntry};
         // 没有文件的组不显示，不算在内（存在自定义变更列表时默认列表和自定义列表始终显示）。
         let root = self.git.root.as_deref();
         let shown = || {
@@ -50,76 +53,51 @@ impl App {
             && self.git.commit.other_folds.is_empty()
             && self.git.commit.other_collapsed_dirs.is_empty();
         let busy = self.git.branch.running.is_some();
-        let mut entries = branch_menu(
-            &self.git.remote_list,
-            self.git.status.as_ref().and_then(|s| s.operation),
-            busy,
-        );
-        // 与远程交换提交的各项排在最前（进行中的操作之后）：不用先展开分支选择面板。
-        let sync = [
-            MenuCommand::GitPull,
-            MenuCommand::GitPush,
-            MenuCommand::GitFetch,
-        ];
-        let at = (entries.iter())
-            .position(|entry| *entry == MenuEntry::Item(MenuCommand::GitStash, !busy))
-            .unwrap_or(0);
+        let status = self.git.status.as_ref();
+        let mut entries = Vec::new();
+        // 合并、变基停下来等着处理冲突：最上面是继续和中止。
+        if let Some(operation) = status.and_then(|s| s.operation) {
+            entries.push(MenuEntry::Item(MenuCommand::GitContinue, !busy));
+            // 合并只有一个提交，没有可以跳过的。
+            if operation != Operation::Merge {
+                entries.push(MenuEntry::Item(MenuCommand::GitSkip, !busy));
+            }
+            entries.push(MenuEntry::Item(MenuCommand::GitAbort, !busy));
+            entries.push(MenuEntry::Separator);
+        }
+        // 与远程交换提交的各项排在最前：不用先展开分支选择面板。
         let enabled = |command| match command {
             MenuCommand::GitPull => self.picker_action_enabled(PickerPart::Pull),
             MenuCommand::GitPush => self.picker_action_enabled(PickerPart::Push),
             _ => self.picker_action_enabled(PickerPart::Fetch),
         };
-        let mut quick: Vec<MenuEntry> = (sync.into_iter())
-            .map(|command| MenuEntry::Item(command, enabled(command)))
-            .collect();
-        // 按住 ⌥ 时拉取换成另一种方式，与分支选择器相同。
         let other = self.picker_action_command_with_alt(PickerPart::Pull);
-        quick.insert(
-            1,
-            MenuEntry::Alternate(other, enabled(MenuCommand::GitPull)),
-        );
-        quick.push(MenuEntry::Separator);
-        // 拉取自…、推送到…单独一组，在分支上、有远程时可用；不插在带说明的三项之间。
+        let pull = enabled(MenuCommand::GitPull);
+        let mut quick = vec![
+            MenuEntry::Item(MenuCommand::GitPull, pull),
+            // 按住 ⌥ 时拉取换成另一种方式，与分支选择器相同。
+            MenuEntry::Alternate(other, pull),
+            MenuEntry::Item(MenuCommand::GitPush, enabled(MenuCommand::GitPush)),
+            MenuEntry::Item(MenuCommand::GitFetch, enabled(MenuCommand::GitFetch)),
+        ];
+        // 拉取自…、推送到…在分支上、有远程时可用。
         if !self.git.remote_list.is_empty() {
             let transfer = self.picker_action_enabled(PickerPart::Push);
             let item = |action| MenuEntry::Item(MenuCommand::GitAction(action), transfer);
-            quick.extend([
-                item(Action::GitPullFrom),
-                item(Action::GitPushTo),
-                MenuEntry::Separator,
-            ]);
+            quick.extend([item(Action::GitPullFrom), item(Action::GitPushTo)]);
         }
-        entries.splice(at..at, quick);
-        // 分支、工作树、仓库各一个子菜单，里面是命令面板中已有的命令。
+        quick.push(MenuEntry::Item(MenuCommand::GitStash, !busy));
+        entries.extend(quick);
+        entries.push(MenuEntry::Separator);
+        // 分支与标签：分支、工作树里是命令面板中已有的命令；标签只留新建。
         let item = |action: Action| MenuEntry::Item(MenuCommand::GitAction(action), true);
+        let head = status.is_some_and(|s| s.oid.is_some());
         let branches = vec![
             item(Action::GitSwitchBranch),
             item(Action::GitNewBranch),
             item(Action::GitGoToRevision),
+            MenuEntry::Item(MenuCommand::LogNewTag, head && !busy),
         ];
-        let mut worktrees = vec![item(Action::GitNewWorktree)];
-        if self.git_has_worktrees() {
-            worktrees.insert(0, item(Action::GitSwitchWorktree));
-        }
-        let mut repositories = vec![item(Action::GitAddRepository), item(Action::GitClone)];
-        if self.git.repositories.len() >= 2 {
-            repositories.insert(0, item(Action::GitSwitchRepository));
-        }
-        // 提交：提交和提交并推送，修改与撤销上次提交，签署和跳过钩子，两种视图都有。
-        let status = self.git.status.as_ref();
-        let ready = status.is_some_and(|s| self.commit_blocker(s).is_none());
-        let mut commits = vec![MenuEntry::Item(MenuCommand::CommitRun, ready && !busy)];
-        // 这里是完整的命令列表：卡片里有并排的推送按钮时也列出「提交并推送」。
-        commits.extend(self.commit_menu_items(true));
-        let amend = MenuEntry::Item(MenuCommand::CommitAmend, self.commit_amendable());
-        if !commits
-            .iter()
-            .any(|e| matches!(e, MenuEntry::Item(MenuCommand::CommitAmend, _)))
-        {
-            commits.extend([MenuEntry::Separator, amend]);
-        }
-        let undo = MenuCommand::CommitUndo;
-        commits.push(MenuEntry::Item(undo, self.commit_undoable().is_some()));
         // 更改：暂存视图中是全部暂存、全部取消暂存，变更列表中是全部勾选、全部取消勾选和放弃已勾选
         // 的更改；放弃所有更改两种视图都有。
         let changed = status.is_some_and(|s| !s.entries.is_empty());
@@ -147,15 +125,35 @@ impl App {
             MenuCommand::CommitDiscardAll,
             tracked && !busy,
         ));
-        let head = status.is_some_and(|s| s.oid.is_some());
-        let tags = vec![MenuEntry::Item(MenuCommand::LogNewTag, head && !busy)];
+        // 仓库与工作树：切换/添加/克隆仓库，切换/新建工作树。
+        let mut repositories = vec![item(Action::GitAddRepository), item(Action::GitClone)];
+        if self.git.repositories.len() >= 2 {
+            repositories.insert(0, item(Action::GitSwitchRepository));
+        }
+        repositories.push(MenuEntry::Separator);
+        if self.git_has_worktrees() {
+            repositories.push(item(Action::GitSwitchWorktree));
+        }
+        repositories.push(item(Action::GitNewWorktree));
+        // 远程：每个远程一个子菜单（修改地址、移除），最后是添加。
+        let mut remotes: Vec<MenuEntry> = (self.git.remote_list.iter().enumerate())
+            .map(|(i, remote)| {
+                let ops = [RemoteOp::Edit, RemoteOp::Remove]
+                    .into_iter()
+                    .map(|op| MenuEntry::Item(MenuCommand::GitRemote(op, i), !busy))
+                    .collect();
+                MenuEntry::Submenu(remote.name.clone(), ops)
+            })
+            .collect();
+        if !remotes.is_empty() {
+            remotes.push(MenuEntry::Separator);
+        }
+        remotes.push(MenuEntry::Item(MenuCommand::GitAddRemote, !busy));
         entries.extend([
-            MenuEntry::Submenu(t!("menu-commit-commits").to_owned(), commits),
+            MenuEntry::Submenu(t!("menu-git-branches-tags").to_owned(), branches),
             MenuEntry::Submenu(t!("menu-commit-changes").to_owned(), changes),
-            MenuEntry::Submenu(t!("menu-git-branches").to_owned(), branches),
-            MenuEntry::Submenu(t!("menu-git-tags").to_owned(), tags),
-            MenuEntry::Submenu(t!("menu-git-worktrees").to_owned(), worktrees),
-            MenuEntry::Submenu(t!("menu-git-repositories").to_owned(), repositories),
+            MenuEntry::Submenu(t!("menu-git-repos-worktrees").to_owned(), repositories),
+            MenuEntry::Submenu(t!("git-remotes-menu").to_owned(), remotes),
         ]);
         // 显示与排序：三组单选（列表或树形、变更列表或暂存区、排序方式），下面是只在这种显示下
         // 有用的几项。
@@ -180,7 +178,6 @@ impl App {
             MenuEntry::Item(MenuCommand::CommitCollapseAll, !all_collapsed),
         ]);
         entries.extend([
-            MenuEntry::Separator,
             MenuEntry::Submenu(t!("menu-commit-view").to_owned(), view),
             MenuEntry::Separator,
             item(Action::GitShowLog),
@@ -191,7 +188,8 @@ impl App {
 
     /// 「提交 ⌄」拆分按钮右边箭头的菜单：提交并推送（只在卡片里没有并排的「提交并推送…」按钮时
     /// 列出，不重复；合并、变基停着时没有推送这回事，没有要提交的更改时与主按钮一样不能提交，
-    /// 都灰显）；随后是签署和本次跳过钩子两个开关。
+    /// 都灰显）、提交并同步、修改上次提交、撤销上次提交，随后是签署和本次跳过钩子两个开关，
+    /// 以及提交检查、最近信息、共同作者。
     pub(in crate::app) fn commit_button_menu(
         &self,
     ) -> Vec<crate::app::input::context_menu::MenuEntry> {
@@ -216,6 +214,9 @@ impl App {
             MenuEntry::Separator,
         ]);
         entries.extend([
+            MenuEntry::Item(MenuCommand::CommitAmend, self.commit_amendable()),
+            MenuEntry::Item(MenuCommand::CommitUndo, self.commit_undoable().is_some()),
+            MenuEntry::Separator,
             MenuEntry::Item(MenuCommand::CommitSignOff, true),
             MenuEntry::Item(MenuCommand::CommitNoVerify, idle),
         ]);
@@ -255,6 +256,7 @@ impl App {
             MenuCommand::CommitMessage(i) => self.use_commit_message(i),
             MenuCommand::CommitCoAuthor(i) => self.add_co_author(i),
             MenuCommand::CommitNoVerify => self.git.commit.no_verify = !self.git.commit.no_verify,
+            MenuCommand::CommitUndo => self.run_last_commit_command(command),
             _ => {}
         }
         self.request_redraw();

@@ -22,6 +22,10 @@ impl App {
 
     /// 处理鼠标移动到窗口坐标 (`x`, `y`)（逻辑像素）：更新悬停、指针样式和进行中的拖动。
     pub(in crate::app) fn on_mouse_move(&mut self, x: f32, y: f32) {
+        self.with_pointer_sidebar_layout(x, y, |app| app.on_mouse_move_inner(x, y));
+    }
+
+    fn on_mouse_move_inner(&mut self, x: f32, y: f32) {
         let moved = self.pointer.mouse != (x, y);
         if self.drag_color_picker(x, y) {
             self.pointer.mouse = (x, y);
@@ -442,7 +446,7 @@ impl App {
             } => {
                 let list = self.commit_parts().list;
                 let max = self.commit_max_scroll();
-                if self.commit_shown()
+                if self.commit_visible()
                     && let Some(thumb) = scrollbar_thumb(list, 0.0, max + list.h)
                 {
                     self.git.commit.scroll =

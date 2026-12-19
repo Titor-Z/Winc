@@ -3,9 +3,9 @@
 use super::*;
 use crate::view::git::track::{self, Count};
 
-/// 绘制第二行右端的三个按钮（左边是共用的项目和分支）：「日志」「刷新」「⋯」。
+/// 绘制标题行右端的两个按钮（左边是分支按钮和同步控件）：「刷新」「⋯」。
 ///
-/// 三个按钮都只有图标，做什么写在悬停提示里。
+/// 两个按钮都只有图标，做什么写在悬停提示里。
 /// 读取期间「刷新」的图标旋转，至少转满一圈（见 `App::commit_refreshing`）。「⋯」的下拉菜单
 /// 里有同步、储藏、远程仓库和显示方式。
 pub(super) fn draw_header(
@@ -28,22 +28,19 @@ pub(super) fn draw_header(
         };
         let c = center(rect);
         match target {
-            CommitTarget::Log => icons::history(frame, c, color, header),
             CommitTarget::Refresh if app.commit_refreshing() => {
                 icons::refresh_turned(frame, c, icons::spin_turn(), color, header);
             }
             CommitTarget::Refresh => icons::refresh(frame, c, color, header),
-            CommitTarget::CollapseAll => icons::collapse_all(frame, c, color, header),
             _ => icons::more(frame, c, color, header),
         }
         hits.push((rect, target));
     }
 }
 
-/// 绘制标题行下面的 Git 上下文一行。
+/// 绘制标题行左侧的分支按钮和同步控件。
 ///
-/// 左边是仓库和分支，组成一条路径；右边是同步控件。选择面板从这一行下面展开。
-/// 分支用正文色，仓库用次要色。
+/// 分支按钮在左，同步控件贴在这段区域的右端；选择面板从这一行下面展开。
 pub(super) fn draw_context(
     app: &App,
     frame: &mut Frame<'_>,
@@ -51,15 +48,14 @@ pub(super) fn draw_context(
     widths: (f32, f32),
     hits: &mut Vec<(Rect, CommitTarget)>,
 ) {
-    let clip = app.layout.sidebar;
+    let clip = app.commit_panel_rect();
     draw_branch_row(app, frame, parts.branch, widths, clip, hits);
 }
 
-/// 返回上下文一行 `row` 中仓库按钮和同步控件各自要求的宽度（逻辑像素）；没有该控件时为 0。
+/// 返回标题行左侧同步控件的宽度（逻辑像素）；没有同步控件时为 0。
 ///
-/// 放不下时仓库按钮让出宽度，但保留到整行的 [`LOCATION_SHARE`]（名字更短时到名字的宽度），
-/// 不少于 [`LOCATION_MIN_TEXT`]；其余由分支名截短。
-pub(super) fn context_widths(app: &App, frame: &mut Frame<'_>, row: Rect) -> (f32, f32) {
+/// 返回的第一项是旧版仓库按钮的宽度，已经不再显示，保留为 0 与过渡字段兼容。
+pub(super) fn context_widths(app: &App, frame: &mut Frame<'_>, _row: Rect) -> (f32, f32) {
     if app.git.root.is_none() {
         return (0.0, 0.0);
     }
@@ -68,22 +64,7 @@ pub(super) fn context_widths(app: &App, frame: &mut Frame<'_>, row: Rect) -> (f3
     } else {
         0.0
     };
-    if app.git.repositories.len() < 2 {
-        return (0.0, sync);
-    }
-    let size = app.fonts.ui_small;
-    let right = row.right() - if sync > 0.0 { sync + BUTTON_GAP } else { 0.0 };
-    let head = frame.measure(Font::ui(size), &head_label(app));
-    let branch = LOCATION_LEAD.1 + head + CONTEXT_PICK_TAIL;
-    let button = |text: f32| LOCATION_PICK_LEAD.1 + text + CONTEXT_PICK_PAD;
-    let full = button(frame.measure(Font::ui(size), &app.git_current_repository_name()));
-    let kept = full
-        .min((right - row.x) * LOCATION_SHARE)
-        .max(button(LOCATION_MIN_TEXT));
-    let room = (right - PATH_SEPARATOR - branch - row.x)
-        .max(kept)
-        .min(right - row.x);
-    (full.min(room).max(0.0), sync)
+    (0.0, sync)
 }
 
 /// 绘制 Git 上下文一行左边的按钮：图标、名字，宽度贴合文字；`chevron` 为真时名字后面有下拉箭头。
@@ -144,28 +125,18 @@ pub(super) fn draw_context_pick(
     pick.right()
 }
 
-/// 仓库按钮与分支按钮之间分隔符所占的宽度（逻辑像素）：一个「/」，两侧紧贴两个按钮。
-const PATH_SEPARATOR: f32 = 8.0;
 /// 没有下拉箭头的上下文按钮里文字右边到按钮右边的留白（逻辑像素）。
 const CONTEXT_PICK_PAD: f32 = 6.0;
-/// 仓库按钮里图标中心和文字左边离按钮左边的距离（逻辑像素）：图标与项目徽章的中心对齐，文字
-/// 紧跟图标，相隔 6。
-const LOCATION_PICK_LEAD: (f32, f32) = (BADGE_CENTER, BADGE_CENTER + 12.0);
-/// 上下文一行放不下时仓库名至少保留的宽度（逻辑像素）：约三个字符。
-const LOCATION_MIN_TEXT: f32 = 24.0;
-/// 上下文一行放不下时仓库按钮最多占的份额（0 到 1），其余留给分支。
-///
-/// 取自调参：两个名字都要截短时各自仍能辨认；分支名是这一行的主体，占多数。
-const LOCATION_SHARE: f32 = 0.4;
 
-/// 绘制上下文一行：左边是仓库按钮（有多个仓库时）、分隔符和分支按钮，右端是同步控件。
+/// 绘制标题行左侧：分支按钮，右端是同步控件。
 ///
-/// `widths` 是仓库按钮和同步控件此刻的宽度（见 [`context_widths`]、`App::track_context_row`）。
+/// `widths` 是仓库按钮（恒为 0，保留过渡字段）和同步控件此刻的宽度（见 [`context_widths`]、
+/// `App::track_context_row`）。
 pub(super) fn draw_branch_row(
     app: &App,
     frame: &mut Frame<'_>,
     row: Rect,
-    (location, sync): (f32, f32),
+    (_, sync): (f32, f32),
     clip: Rect,
     hits: &mut Vec<(Rect, CommitTarget)>,
 ) {
@@ -180,37 +151,11 @@ pub(super) fn draw_branch_row(
     }
     let head = head_label(app);
     let names = vec![(head.as_str(), p.text)];
-    let size = app.fonts.ui_small;
-    let name = app.git_current_repository_name();
-    let (mut row, mut lead) = (row, (BADGE_CENTER, BADGE_ROOM));
-    if app.git.repositories.len() >= 2 {
-        draw_context_pick(
-            app,
-            frame,
-            row,
-            LOCATION_PICK_LEAD,
-            ((row.x + location).min(right), false),
-            CommitTarget::Location,
-            app.picker_lists_repositories(),
-            |frame, center, color| icons::folder_small(frame, center, color, clip),
-            &[(name.as_str(), p.text_muted)],
-            clip,
-            hits,
-        );
-        // 分隔符和分支按钮跟着过渡中的宽度走，名字比它短时也不提前靠拢。
-        let end = (row.x + location).min(right);
-        let slash = frame.measure(Font::ui(size), "/");
-        let at = end + (PATH_SEPARATOR - slash) / 2.0;
-        label(frame, app, size, (at, row), "/", p.text_dim, clip);
-        let left = end + PATH_SEPARATOR;
-        row = Rect::new(left, row.y, (row.right() - left).max(0.0), row.h);
-        lead = LOCATION_LEAD;
-    }
     draw_context_pick(
         app,
         frame,
         row,
-        lead,
+        (BADGE_CENTER, BADGE_ROOM),
         (right, true),
         CommitTarget::Branch,
         app.branch_picker_from(crate::app::GitAnchor::Branch),
@@ -361,7 +306,7 @@ pub(super) fn draw_banner(
         return;
     };
     let p = &*app.palette;
-    let clip = app.layout.sidebar.intersect(rect);
+    let clip = app.commit_panel_rect().intersect(rect);
     let unresolved = status.unresolved.len();
     let conflicted = status
         .entries
@@ -432,7 +377,7 @@ pub(super) fn draw_undo(
         &mut leaving
     };
     let p = &*app.palette;
-    let clip = app.layout.sidebar.intersect(bar);
+    let clip = app.commit_panel_rect().intersect(bar);
     if parts.card.is_none() {
         frame.rect_clipped(Rect::new(bar.x, bar.y, bar.w, 1.0), 0.0, p.separator, clip);
     }

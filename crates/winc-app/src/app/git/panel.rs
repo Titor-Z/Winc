@@ -12,6 +12,7 @@ use winc_editor::{Document, DocumentId, Editor};
 
 use crate::app::scroll::set_scroll_line;
 use crate::app::{App, Clock, Focus};
+use crate::layout::SidebarView;
 use crate::theme::{ISLAND_GAP, ISLAND_MARGIN};
 
 /// 面板标题行的高度（逻辑像素）：与终端面板的标题行相同，容纳 24 像素高的按钮。
@@ -32,8 +33,6 @@ pub enum PanelHit {
     Tab(usize),
     /// 标题行中一个日志上的关闭按钮。
     Close(usize),
-    /// 「移至编辑区」：全部日志改为编辑区的标签。
-    ToEditor,
     /// 最大化或还原。
     Maximize,
     /// 隐藏面板。
@@ -139,6 +138,58 @@ impl App {
         self.git_panel_shown() && self.layout.git_panel.contains(x, y)
     }
 
+    /// 把 Git 历史视图放进停靠栏并激活它（没有放置过时默认放在底部）。
+    pub(in crate::app) fn reveal_git_history_view(&mut self) {
+        let tab = crate::app::AuxTab::GitHistory;
+        if self.panels.sidebar.views.contains(&SidebarView::GitHistory)
+            && !self.panels.views.right.contains(&tab)
+            && !self.panels.views.bottom.contains(&tab)
+        {
+            self.panels.sidebar.view = SidebarView::GitHistory;
+            if !self.panels.sidebar.visible {
+                self.set_sidebar(true);
+            }
+            self.git.panel.open = true;
+            return;
+        }
+        if !self.panels.views.right.contains(&tab) && !self.panels.views.bottom.contains(&tab) {
+            self.panels.views.bottom.push(tab);
+        }
+        let dock = self.view_dock(tab);
+        self.set_dock_active(dock, Some(tab));
+        self.reveal_aux_panel(dock);
+        self.git.panel.open = true;
+    }
+
+    /// Git 历史视图被选中或移入停靠栏时调用。
+    ///
+    /// 视图可能只存在于停靠栏的胶囊列表里而还没有打开任何日志（例如从现场恢复后）：此时先打开
+    /// 一个日志，否则面板没有内容可画，底部或右侧视图区会是空的。已有日志时直接显示。
+    pub(in crate::app) fn git_history_opened(&mut self) {
+        self.git.panel.open = true;
+        if self.git.panel.docs.is_empty() {
+            self.git_show_log();
+            return;
+        }
+        if self.git.panel.docked {
+            self.reveal_git_history_view();
+        }
+    }
+
+    /// 隐藏 Git 历史面板（视图仍留在胶囊组中，再次打开即回来）。
+    pub(in crate::app) fn git_hide_history_panel(&mut self) {
+        self.git.panel.open = false;
+        self.git.panel.full = false;
+        self.git.panel.motion = None;
+        self.git.log.refs_popover = None;
+        if matches!(
+            self.focus,
+            Focus::GitPanel | Focus::LogFilter | Focus::LogBranchSearch
+        ) {
+            self.set_focus(Focus::Editor);
+        }
+    }
+
     /// 正在显示的日志文档：面板模式下是面板中显示的日志（面板隐藏时同样返回），编辑区模式下是
     /// 当前标签（是日志时）。
     pub(crate) fn log_doc(&self) -> Option<&Document> {
@@ -185,8 +236,14 @@ impl App {
             return self.layout.editor;
         }
         let panel = self.layout.git_panel;
-        let h = (panel.h - PANEL_HEADER).max(0.0);
-        Rect::new(panel.x, panel.y + PANEL_HEADER, panel.w, h)
+        if self.view_placement(crate::app::AuxTab::GitHistory)
+            == crate::app::workspace::aux_tabs::ViewPlacement::Left
+        {
+            let h = (panel.h - PANEL_HEADER).max(0.0);
+            Rect::new(panel.x, panel.y + PANEL_HEADER, panel.w, h)
+        } else {
+            panel
+        }
     }
 
     /// 日志获得焦点时的焦点：面板模式下是面板，编辑区模式下是编辑区。
@@ -225,7 +282,8 @@ impl App {
             let (index, new) = self.editor.show_log(title);
             return (self.editor.documents[index].id, new);
         }
-        self.set_git_panel_open(true);
+        self.git.panel.open = true;
+        self.reveal_git_history_view();
         let panel = &mut self.git.panel;
         let found =
             (panel.docs.iter()).position(|d| d.log.is_some() && d.title.as_deref() == Some(title));
@@ -252,7 +310,7 @@ impl App {
             self.git_show_log();
             return;
         }
-        self.set_git_panel_open(true);
+        self.reveal_git_history_view();
         self.set_focus(Focus::GitPanel);
         self.relayout();
         self.leave_unshown_panel();
@@ -274,10 +332,31 @@ impl App {
         if open == self.git.panel.open {
             return;
         }
-        let from = self.git.panel.share();
         self.git.panel.open = open;
-        let clock = self.clock(crate::app::animation::SIDEBAR_ANIMATION);
-        self.git.panel.motion = clock.map(|clock| (from, clock));
+        self.git.panel.motion = None;
+        if open {
+            self.reveal_git_history_view();
+        } else {
+            let tab = crate::app::AuxTab::GitHistory;
+            if self.active_right_view() == Some(tab) {
+                let dock = self.right_dock();
+                self.hide_aux_tab(dock);
+            }
+            if self.active_bottom_view() == Some(tab) {
+                let dock = self.bottom_dock();
+                self.hide_aux_tab(dock);
+            }
+            if self.panels.sidebar.view == SidebarView::GitHistory {
+                let next = self
+                    .left_views()
+                    .into_iter()
+                    .filter(|&view| view != SidebarView::GitHistory)
+                    .last();
+                if let Some(next) = next {
+                    self.panels.sidebar.view = next;
+                }
+            }
+        }
         self.fold_history_for_panel(open);
     }
 
@@ -285,10 +364,8 @@ impl App {
     pub(in crate::app) fn hide_git_panel(&mut self) {
         self.git.log.refs_popover = None;
         self.set_git_panel_open(false);
-        // 最大化的面板直接收起：先还原再滑下去会多一次跳动。
-        if std::mem::take(&mut self.git.panel.full) {
-            self.git.panel.motion = None;
-        }
+        self.git.panel.full = false;
+        self.git.panel.motion = None;
         if matches!(
             self.focus,
             Focus::GitPanel | Focus::LogFilter | Focus::LogBranchSearch
@@ -314,6 +391,24 @@ impl App {
         if panel.docs.is_empty() {
             self.hide_git_panel();
             self.settle_log_placement();
+            let tab = crate::app::AuxTab::GitHistory;
+            self.panels.views.right.retain(|t| *t != tab);
+            self.panels.views.bottom.retain(|t| *t != tab);
+            self.panels
+                .sidebar
+                .views
+                .retain(|v| *v != SidebarView::GitHistory);
+            if self.panels.views.active == Some(tab) {
+                self.panels.views.active = None;
+            }
+            if self.panels.views.bottom_active == Some(tab) {
+                self.panels.views.bottom_active = None;
+            }
+            if self.panels.sidebar.view == SidebarView::GitHistory
+                && let Some(next) = self.left_views().last().copied()
+            {
+                self.panels.sidebar.view = next;
+            }
         }
         // 关掉的是显示着的日志：筛选输入框换成之后显示的日志的筛选文字。
         if shown {
@@ -349,6 +444,24 @@ impl App {
         self.git.panel.open = false;
         self.git.panel.motion = None;
         self.git.panel.full = false;
+        let tab = crate::app::AuxTab::GitHistory;
+        self.panels.views.right.retain(|t| *t != tab);
+        self.panels.views.bottom.retain(|t| *t != tab);
+        self.panels
+            .sidebar
+            .views
+            .retain(|v| *v != SidebarView::GitHistory);
+        if self.panels.sidebar.view == SidebarView::GitHistory
+            && let Some(next) = self.left_views().last().copied()
+        {
+            self.panels.sidebar.view = next;
+        }
+        if self.panels.views.active == Some(tab) {
+            self.panels.views.active = None;
+        }
+        if self.panels.views.bottom_active == Some(tab) {
+            self.panels.views.bottom_active = None;
+        }
         self.settle_log_placement();
     }
 
@@ -394,7 +507,14 @@ impl App {
             panel.at = at;
         }
         let open = !panel.docs.is_empty();
-        self.set_git_panel_open(open);
+        panel.open = open;
+        let tab = crate::app::AuxTab::GitHistory;
+        if !self.panels.views.right.contains(&tab) && !self.panels.views.bottom.contains(&tab) {
+            self.panels.views.bottom.push(tab);
+        }
+        if open {
+            self.reveal_git_history_view();
+        }
         if open && focus {
             self.set_focus(Focus::GitPanel);
         }
@@ -412,9 +532,19 @@ impl App {
         // 日志已经移走，面板没有东西可画：不做收起的过渡。
         let panel = &mut self.git.panel;
         panel.docked = false;
+        panel.open = false;
         panel.motion = None;
         panel.full = false;
         panel.at = 0;
+        let tab = crate::app::AuxTab::GitHistory;
+        self.panels.views.right.retain(|t| *t != tab);
+        self.panels.views.bottom.retain(|t| *t != tab);
+        if self.panels.views.active == Some(tab) {
+            self.panels.views.active = None;
+        }
+        if self.panels.views.bottom_active == Some(tab) {
+            self.panels.views.bottom_active = None;
+        }
         for doc in docs {
             self.editor.insert_document(doc);
         }
@@ -473,28 +603,13 @@ impl App {
         self.git.panel.moved = self.git.panel.docked != (placement == LogPlacement::Panel);
     }
 
-    /// 用按钮移过去的日志都已关闭时，日志的位置回到设置（`git.logPlacement`）：之后打开的日志和
-    /// 状态栏的 Git 面板开关按设置的位置。
+    /// 用按钮移过去的日志都已关闭时，日志的位置回到设置（`git.logPlacement`）：之后打开的日志
+    /// 和 Git 历史入口都按设置的位置放置。
     pub(in crate::app) fn settle_log_placement(&mut self) {
         if self.git.panel.moved && self.log_documents().next().is_none() {
             let placement = self.config.git_log_placement.unwrap_or_default();
             self.git.panel.docked = placement == LogPlacement::Panel;
             self.git.panel.moved = false;
-        }
-    }
-
-    /// 状态栏是否有 Git 面板开关：Git 模块开着、当前目录有仓库，且日志在 Git 面板中。
-    pub(crate) fn git_panel_button(&self) -> bool {
-        self.git_enabled() && self.git.root.is_some() && self.git.panel.docked
-    }
-
-    /// 状态栏的 Git 面板开关：面板显示着时隐藏，否则显示并把焦点放进去（没有日志时打开日志）。
-    pub(in crate::app) fn click_git_panel_button(&mut self) {
-        if self.git.panel.open {
-            self.hide_git_panel();
-        } else {
-            self.set_focus(Focus::GitPanel);
-            self.toggle_git_panel();
         }
     }
 
@@ -504,10 +619,6 @@ impl App {
             PanelHit::Tab(i) => self.select_panel_log(i),
             PanelHit::Close(i) => self.close_panel_log(i),
             // 只移动已打开的日志，不改设置中的日志位置：日志都关掉后回到设置的位置。
-            PanelHit::ToEditor => {
-                self.move_logs_to_editor();
-                self.note_log_move();
-            }
             PanelHit::ToPanel => {
                 self.move_logs_to_panel(true);
                 self.note_log_move();
@@ -542,7 +653,17 @@ impl App {
     /// 最大化或还原面板。
     pub(in crate::app) fn toggle_git_panel_full(&mut self) {
         self.git.log.refs_popover = None;
-        self.git.panel.full = !self.git.panel.full;
+        let tab = crate::app::AuxTab::GitHistory;
+        if self.view_placement(tab) == crate::app::workspace::aux_tabs::ViewPlacement::Left {
+            return;
+        }
+        let dock = self.view_dock(tab);
+        let maximized = !self.terminal.dock(dock).maximized;
+        self.set_terminal_maximized(dock, maximized);
+        self.git.panel.full = maximized;
+        if maximized {
+            self.focus_maximized_dock(dock);
+        }
         self.relayout();
         self.request_redraw();
     }
@@ -571,47 +692,35 @@ impl App {
     ///
     /// 在排好侧栏和编辑区之后、放置终端面板之前调用：终端面板从变矮的编辑区中划出。
     pub(in crate::app) fn place_git_panel(&mut self) {
-        let share = self.git.panel.share();
-        let shown = {
-            let panel = &self.git.panel;
-            panel.docked && share > 0.0 && !panel.docs.is_empty()
-        };
-        let full = self.git.panel.full;
-        let height = self.git.panel.height.unwrap_or(DEFAULT_HEIGHT);
         let l = &mut self.layout;
         l.git_panel = Rect::default();
         l.git_divider = Rect::default();
-        if !shown {
+        let panel = &self.git.panel;
+        if !panel.docked || !panel.open || panel.docs.is_empty() {
             return;
         }
-        // 左右与侧栏、编辑区的卡片对齐：窗口两侧各留 `ISLAND_MARGIN`。
-        let (left, right) = (ISLAND_MARGIN, l.window.right() - ISLAND_MARGIN);
-        let bottom = l.editor.bottom();
-        if full {
-            let top = l.top_bar.bottom();
-            l.git_panel = Rect::new(left, top, right - left, bottom - top);
+        let tab = crate::app::AuxTab::GitHistory;
+        if self.view_placement(tab) == crate::app::workspace::aux_tabs::ViewPlacement::Left {
+            let sidebar = self.layout.sidebar;
+            if sidebar.w <= 0.0 || self.left_active_view() != Some(SidebarView::GitHistory) {
+                return;
+            }
+            let top = crate::theme::TOP_BAR_END.min(sidebar.bottom());
+            self.layout.git_panel =
+                Rect::new(sidebar.x, top, sidebar.w, (sidebar.bottom() - top).max(0.0));
             return;
         }
-        let room = l.editor.h - EDITOR_MIN - ISLAND_GAP;
-        if room < MIN_HEIGHT {
+        let dock = self.view_dock(tab);
+        if self.shown_aux_tab_in(dock) != Some(tab) {
             return;
         }
-        let h = height.clamp(MIN_HEIGHT, room);
-        let cut = ((h + ISLAND_GAP) * share).round();
-        for rect in [
-            &mut l.editor,
-            &mut l.gutter,
-            &mut l.text,
-            &mut l.sidebar,
-            &mut l.tree,
-            &mut l.splitter,
-        ] {
-            rect.h = (rect.h - cut).max(0.0);
+        let card = self.terminal_dock_card(dock);
+        if card.w <= 0.0 || card.h <= 0.0 {
+            return;
         }
-        l.git_panel = Rect::new(left, bottom - cut + ISLAND_GAP, right - left, h);
-        // 过渡中上沿不能拖。
-        if share >= 1.0 {
-            l.git_divider = Rect::new(left, bottom - cut, right - left, ISLAND_GAP);
-        }
+        // 停靠栏顶部的胶囊和动态工具栏占一行，Git 历史不再有自己的标题行，内容紧接在下面。
+        let top = card.y + crate::app::terminal::header_height(card);
+        let l = &mut self.layout;
+        l.git_panel = Rect::new(card.x, top, card.w, (card.bottom() - top).max(0.0));
     }
 }

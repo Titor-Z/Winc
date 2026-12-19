@@ -88,6 +88,10 @@ pub(crate) struct Overlays {
     pub context_menu: Option<ContextMenu>,
     /// 系统菜单打开期间，点开该菜单的按钮绘制为按下状态。
     pub menu_button: Option<MenuButton>,
+    /// 项目菜单是从右侧视图区打开的还是左侧栏：只有那一侧的项目名按钮画成按下状态。
+    pub project_menu_right: bool,
+    /// 项目菜单是否从底部视图区打开。
+    pub project_menu_bottom: bool,
     /// 正在等待或跟踪中的 macOS 系统菜单序号；未打开时为 `None`。
     #[cfg(target_os = "macos")]
     pub native_menu: Option<u64>,

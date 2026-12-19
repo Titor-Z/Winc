@@ -1,4 +1,4 @@
-//! 提交视图的布局：标题行、分支行、更改列表、提交卡片各自的位置。
+//! 提交视图的布局：标题行（含分支按钮和同步控件）、更改列表、提交卡片各自的位置。
 
 use super::*;
 
@@ -9,30 +9,31 @@ type CardButtons = (Rect, Rect, Option<Rect>, Option<Rect>);
 impl App {
     /// 计算提交视图的布局。
     ///
-    /// 自上而下依次为标题行、分支行、说明条（有进行中的操作时）、改动列表、提交历史、工作树、
-    /// 储藏、提交卡片和尚未推送的上一次提交。
+    /// 自上而下依次为标题行（分支按钮和同步控件在同一行）、说明条（有进行中的操作时）、改动列表、
+    /// 提交历史、工作树、储藏、提交卡片和尚未推送的上一次提交。
     pub(crate) fn commit_parts(&self) -> CommitParts {
-        let s = self.layout.sidebar;
-        let panel = Rect::new(s.x, TOP_BAR_END, s.w, (s.bottom() - TOP_BAR_END).max(0.0));
+        let panel = self.commit_panel_rect();
         let header = Rect::new(panel.x, panel.y, panel.w, SIDEBAR_HEADER);
         let tool = |i: usize| {
-            let x = header.right() - 8.0 - (4 - i) as f32 * TOOL;
+            let x = header.right() - 8.0 - (2 - i) as f32 * TOOL;
             Rect::new(x, header.y + (header.h - TOOL) / 2.0, TOOL, TOOL)
         };
         let tools = [
-            (tool(0), CommitTarget::Log),
-            (tool(1), CommitTarget::Refresh),
-            (tool(2), CommitTarget::CollapseAll),
-            (tool(3), CommitTarget::More),
+            (tool(0), CommitTarget::Refresh),
+            (tool(1), CommitTarget::More),
         ];
         let inner_x = panel.x + MARGIN;
         let inner_w = (panel.w - 2.0 * MARGIN).max(0.0);
 
-        // Git 上下文：写在哪、在哪个分支、和上游差多少，提交前一眼能看到。
-        let context_y = header.bottom();
-        let branch = Rect::new(inner_x, context_y, inner_w, CONTEXT_ROW);
-        // 仓库按钮在上下文一行的左端，选择面板从这一行下面展开，和各行同宽。
-        let location = (self.git.repositories.len() >= 2).then_some(branch);
+        // 标题行左边是分支选择按钮和同步控件：分支与上游差多少、当前在哪，提交前一眼能看到。
+        // 它们排在工具按钮左侧，不占用单独一行。
+        let branch_right = tools[0].0.x - 8.0;
+        let branch = Rect::new(
+            inner_x,
+            header.y + (header.h - CONTEXT_ROW) / 2.0,
+            (branch_right - inner_x).max(0.0),
+            CONTEXT_ROW,
+        );
         let banner = (self.commit_banner_height() > 0.0).then(|| {
             let rect = Rect::new(inner_x, branch.bottom() + SIDEBAR_GAP, inner_w, BANNER_H);
             let w = BANNER_ABORT_W.min(rect.w);
@@ -64,7 +65,7 @@ impl App {
             Default::default()
         };
         let (commit, commit_menu, push, generate) = buttons;
-        let top = banner.map_or(branch.bottom(), |(rect, _)| rect.bottom());
+        let top = banner.map_or(header.bottom(), |(rect, _)| rect.bottom());
         let list_y = top + SIDEBAR_LIST_GAP;
         let above = match (card, undo) {
             // 卡片滑入、滑出时这段间隔按露出比例伸缩，卡片完全收起时列表的下沿与视图底部重合。
@@ -110,7 +111,6 @@ impl App {
         CommitParts {
             header,
             tools,
-            location,
             branch,
             banner,
             card,
@@ -127,6 +127,14 @@ impl App {
             history,
             list,
         }
+    }
+
+    /// 提交视图所在的面板：视图停靠在右侧视图区时是右侧面板，否则是左侧栏。
+    ///
+    /// 绘制右侧视图期间 `layout` 的左侧栏字段已经装的是右侧几何（`sidebar_is_right`），直接用
+    /// 它；重新计算布局时右侧几何在 `right_sidebar` 里。
+    pub(crate) fn commit_panel_rect(&self) -> Rect {
+        self.layout.commit_panel
     }
 
     /// 提交卡片的各部分：卡片、提交信息（当前的和过渡结束后的）、「修改上次提交」，以及各个按钮。

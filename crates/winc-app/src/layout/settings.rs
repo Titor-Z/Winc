@@ -158,8 +158,6 @@ pub enum Setting {
     UnsavedChanges,
     /// 大纲：当前文件的符号列表。
     Outline,
-    /// 大纲的位置：侧栏文件视图的底部，或编辑区右侧（`editor.outlinePosition`）。
-    OutlinePosition,
     /// 显示行号。
     LineNumbers,
     /// 差异单栏显示。
@@ -182,6 +180,8 @@ pub enum Setting {
     StatusBar,
     /// 编辑器的标签按文件名加宽，不截短文件名。
     FullTabNames,
+    /// 编辑器标签的关闭按钮在标签的哪一侧（`editor.tabCloseButtonPosition`）。
+    TabCloseButtonPosition,
     /// 双击编辑器的标签时关闭该标签（`editor.closeTabOnDoubleClick`）。
     CloseTabOnDoubleClick,
     /// 单击当前标签时重命名其文件（`editor.renameOnTabClick`）。

@@ -35,7 +35,7 @@ pub(super) fn draw_worktrees(
         return;
     };
     let p = &*app.palette;
-    let clip = app.layout.sidebar.intersect(area);
+    let clip = app.commit_panel_rect().intersect(area);
     let active_divider = app.commit_drawer_divider_active(crate::app::CommitDrawer::Worktrees);
     let line = Rect::new(
         area.x,

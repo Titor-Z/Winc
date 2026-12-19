@@ -123,10 +123,10 @@ impl App {
         } else if setting == Setting::SplitPreviewPosition {
             let text = crate::layout::split_preview_position_label(self.split_position());
             (text.to_owned(), false)
-        } else if setting == Setting::OutlinePosition {
-            let position = self.config.outline_position.unwrap_or_default();
+        } else if setting == Setting::TabCloseButtonPosition {
+            let position = self.config.tab_close_button_position.unwrap_or_default();
             (
-                crate::layout::outline_position_label(position).to_owned(),
+                crate::layout::tab_close_position_label(position).to_owned(),
                 false,
             )
         } else if setting == Setting::TextWidth {

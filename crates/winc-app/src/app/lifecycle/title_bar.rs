@@ -100,8 +100,7 @@ impl App {
         self.sync_window_corners();
     }
 
-    /// 在顶栏两端放置窗口按钮：右端的一组让标签栏让出这一块，左端的一组让侧栏开关和标签让到它们
-    /// 右边。
+    /// 在顶栏两端放置窗口按钮：右端的一组让标签栏让出这一块，左端的一组让标签让到它们右边。
     ///
     /// 不由应用绘制标题栏或窗口全屏时为空矩形。
     pub(in crate::app) fn place_window_controls(&mut self) {
@@ -137,10 +136,61 @@ impl App {
         }
     }
 
+    /// 在顶栏右端放置工具按钮：侧栏开关、终端面板开关、另一侧终端面板开关、设置，顺序从左到右；
+    /// 整组紧挨在右侧窗口按钮左边，没有窗口按钮时靠顶栏右端。开关模块时终端相关按钮的宽度随
+    /// 出现比例伸缩，相邻按钮随之移动。
+    ///
+    /// 标签栏再让出这组按钮的宽度。独立设置窗口不使用顶栏里的这一组按钮。
+    pub(in crate::app) fn place_top_tools(&mut self) {
+        if self.is_settings_window() {
+            return;
+        }
+        let window = self.layout.window;
+        let y = ISLAND_MARGIN + (TOP_BAR - BUTTON) / 2.0;
+        let right = if self.layout.controls.w > 0.0 {
+            self.layout.controls.x - TAB_GAP
+        } else {
+            window.right() - ISLAND_MARGIN - 8.0
+        };
+        // 从右往左排：设置、另一侧终端面板、终端面板、侧栏。宽度为 0 的按钮不可见、不可点击。
+        let mut cursor = right;
+        let mut take = |share: f32| {
+            let share = share.clamp(0.0, 1.0);
+            cursor -= (BUTTON + BUTTON_GAP) * share;
+            let rect = Rect::new(cursor + BUTTON_GAP * share, y, BUTTON * share, BUTTON);
+            (rect, cursor)
+        };
+        let (settings, _) = take(1.0);
+        let other_share = self
+            .motion
+            .module_fx
+            .other_terminal
+            .share(self.other_terminal_button());
+        let (other_terminal_button, _) = take(other_share);
+        let terminal_share = self
+            .motion
+            .module_fx
+            .terminal
+            .share(self.terminal_enabled());
+        let (terminal_button, _) = take(terminal_share);
+        let (sidebar_button, _) = take(1.0);
+
+        let l = &mut self.layout;
+        l.settings_button = settings;
+        l.other_terminal_button = other_terminal_button;
+        l.terminal_button = terminal_button;
+        l.sidebar_button = sidebar_button;
+        // 标签栏延伸到工具按钮的左边。
+        let end = l.sidebar_button.x - TAB_GAP;
+        if l.tabs.right() > end {
+            l.tabs.w = (end - l.tabs.x).max(0.0);
+        }
+    }
+
     /// 顶栏左端一组窗口按钮的右端距窗口左边缘的距离（逻辑像素），与 `place_window_controls`
     /// 放置的位置一致。左端没有按钮、不由应用绘制标题栏或窗口全屏时为 0。
     ///
-    /// 只取决于本窗口的状态，`Layout::compute` 据此让出侧栏开关和标签的位置。
+    /// 只取决于本窗口的状态，`Layout::compute` 据此让出标签和侧栏视图切换的位置。
     pub(in crate::app) fn left_controls_end(&self) -> f32 {
         let left = &self.window.buttons.left;
         if !self.window.controls || self.window.fullscreen || left.is_empty() {
@@ -164,8 +214,9 @@ impl App {
     }
 
     /// 顶栏左端的窗口按钮（红绿灯或应用绘制的窗口按钮）的右端距窗口左边缘的距离（逻辑像素），
-    /// 没有时为 0。只取决于本窗口的状态，`Layout::compute` 据此让出侧栏开关和标签的位置。
-    pub(in crate::app) fn left_end(&self) -> f32 {
+    /// 没有时为 0。只取决于本窗口的状态，`Layout::compute` 据此让出标签和侧栏视图切换的位置，
+    /// 终端面板的标签栏也据此避开它们。
+    pub(crate) fn left_end(&self) -> f32 {
         self.traffic_lights_end().max(self.left_controls_end())
     }
 

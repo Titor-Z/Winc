@@ -97,8 +97,8 @@ pub enum MenuTarget {
     TextWidth,
     /// 选择分栏时预览所在的一侧。
     SplitPreviewPosition,
-    /// 设置中「大纲位置」的选项菜单。
-    OutlinePosition,
+    /// 设置中「标签页关闭按钮位置」的选项菜单。
+    TabClosePosition,
     /// 设置中「新建文件的默认语言」的选项菜单：纯文本和全部语言。
     DefaultLanguage,
     /// 设置的终端页中的「默认 Shell」。

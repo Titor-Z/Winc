@@ -2,7 +2,16 @@
 
 use super::*;
 use crate::app::AuxTab;
-use crate::app::terminal::strip::{TAB_SQUEEZED, fit_named_tabs, tabs_narrowed};
+
+fn over(base: Color, layer: Color) -> Color {
+    Color {
+        r: base.r + (layer.r - base.r) * layer.a,
+        g: base.g + (layer.g - base.g) * layer.a,
+        b: base.b + (layer.b - base.b) * layer.a,
+        a: base.a + (layer.a - base.a) * layer.a,
+    }
+}
+use crate::app::terminal::strip::{fit_named_tabs, tabs_narrowed};
 
 pub(super) fn draw_header_tabs(
     app: &mut App,
@@ -10,78 +19,104 @@ pub(super) fn draw_header_tabs(
     area: Rect,
     y: f32,
 ) -> (f32, Vec<(Rect, HeaderHit)>) {
-    let (area, mut hits) = draw_search_tab(app, frame, area, y);
-    let aux_shown = app.aux_tab_shown_in_group(app.terminal.group_at);
-    if !aux_shown && app.terminal_tab_list().is_some() {
-        return (area.x, hits);
-    }
-    let (x, more) = draw_horizontal(app, frame, area, y);
-    hits.extend(more);
-    (x, hits)
+    draw_horizontal(app, frame, area, y)
 }
 
-/// 面板里有辅助标签时，在最左边依次绘制：大纲，「搜索」标签列出查找结果，其余以放进来的
-/// 条目种类为名（如「书签」）；返回终端标签可用的区域和可点的部位。
-fn draw_search_tab(
+/// 停靠面板顶部的胶囊标签组：与左侧栏的视图切换使用同一种分段控件样式，图标分辨视图，
+/// 不带关闭按钮；当前视图那一段凸起。底部面板最前面固定是「终端」胶囊。
+pub(super) fn draw_capsules(
     app: &App,
     frame: &mut Frame<'_>,
+    dock: Dock,
     area: Rect,
-    y: f32,
 ) -> (Rect, Vec<(Rect, HeaderHit)>) {
-    // 辅助标签放在辅助标签所在面板的第一栏。
-    if !app.aux_tab_group(app.terminal.group_at) {
-        return (area, Vec::new());
-    }
-    let dock = app.terminal.group_dock(app.terminal.group_at);
-    let tabs = app.aux_tabs_in(dock);
     let p = &*app.palette;
+    let terminal_rect = app.dock_terminal_tab(dock);
+    let views = app.dock_view_tabs(dock);
+    let Some(first) = terminal_rect.or_else(|| views.first().map(|(r, _)| *r)) else {
+        return (area, Vec::new());
+    };
+    let last = views.last().map(|(r, _)| *r).unwrap_or(first);
+    let clip = Rect::new(area.x, area.y, area.w, area.h);
+    let track = Rect::new(
+        first.x - 2.0,
+        first.y - 2.0,
+        (last.right() - first.x + 4.0).min(area.right() - first.x + 2.0),
+        first.h + 4.0,
+    );
+    frame.rect_clipped(track, RADIUS_TAB, p.hover, clip);
+    let track_bg = over(p.editor_bg, p.hover);
+    let (raised, edge) = workspace::panel::segment_colors(p, track_bg);
     let shown = app.shown_aux_tab_in(dock);
-    // 几个结果标签合起来最多占标签栏的四成，终端标签总有地方。
-    let most =
-        ((area.w * 0.4 - TAB_GAP * (tabs.len() - 1) as f32) / tabs.len() as f32).max(TAB_SQUEEZED);
-    let mut hits = Vec::new();
-    let mut x = area.x;
-    for tab in tabs {
-        let label = aux_label(tab);
-        let w = tab_width(frame.measure(Font::ui(app.fonts.ui), label), TAB_PAD_X).min(most);
-        let rect = Rect::new(x, y, w, TAB_H);
-        let clip = rect.intersect(area);
-        let active = shown == Some(tab);
-        let hovered = matches!(
-            app.pointer.hover,
-            Hover::TerminalHeader(HeaderHit::AuxTab(t) | HeaderHit::AuxClose(t)) if t == tab
-        );
-        let color = if active { p.text } else { p.text_muted };
-        draw_tab(
-            app,
-            frame,
-            rect,
-            clip,
-            (label, TAB_PAD_X),
-            (active, hovered),
-            color,
-        );
-        let close = workspace::top_bar::tab_close(rect);
-        if active || hovered {
-            let on = app.pointer.hover == Hover::TerminalHeader(HeaderHit::AuxClose(tab));
-            workspace::top_bar::draw_tab_close(frame, p, close, on, clip);
-        }
-        hits.push((close.intersect(clip), HeaderHit::AuxClose(tab)));
-        hits.push((clip, HeaderHit::AuxTab(tab)));
-        x = rect.right() + TAB_GAP;
+    let terminal_shown = shown.is_none() && terminal_rect.is_some();
+    let selected_rect = if terminal_shown {
+        terminal_rect
+    } else {
+        views
+            .iter()
+            .find(|(_, tab)| Some(*tab) == shown)
+            .map(|(r, _)| *r)
+    };
+    if let Some(slot) = selected_rect {
+        frame.rect_clipped(slot, RADIUS_ROW, edge, clip);
+        frame.rect_clipped(slot.inset(0.5, 0.5), RADIUS_ROW - 0.5, raised, clip);
     }
+    let mut hits = Vec::new();
+    if let Some(rect) = terminal_rect {
+        let on = terminal_shown;
+        let hovered = app.pointer.hover == Hover::TerminalHeader(HeaderHit::Terminal(dock));
+        if !on && hovered {
+            frame.rect_clipped(rect, RADIUS_ROW, p.hover, clip);
+        }
+        let color = if hovered { p.text } else { p.text_muted };
+        let icon_clip = rect.intersect(clip);
+        icons::terminal(frame, center(rect), color, icon_clip);
+        hits.push((rect.intersect(area), HeaderHit::Terminal(dock)));
+    }
+    for (rect, view) in views {
+        let on = shown == Some(view);
+        let hovered = app.pointer.hover == Hover::TerminalHeader(HeaderHit::AuxTab(view));
+        let base = if on {
+            raised
+        } else if hovered {
+            frame.rect_clipped(rect, RADIUS_ROW, p.hover, clip);
+            over(track_bg, p.hover)
+        } else {
+            track_bg
+        };
+        let color = if hovered { p.text } else { p.text_muted };
+        let icon_clip = rect.intersect(clip);
+        match view {
+            AuxTab::Files => icons::files(frame, center(rect), 0.93, color, icon_clip),
+            AuxTab::Search => icons::search(frame, center(rect), 0.93, color, icon_clip),
+            AuxTab::Commit => icons::git(frame, center(rect), 0.93, color, icon_clip),
+            AuxTab::Outline => icons::list_view(frame, center(rect), color, icon_clip),
+            AuxTab::Result(None) => icons::search(frame, center(rect), 0.93, color, icon_clip),
+            AuxTab::Result(Some(_)) => icons::bookmark(frame, center(rect), color, icon_clip),
+            AuxTab::GitHistory => icons::history(frame, center(rect), color, icon_clip),
+        }
+        if view == AuxTab::Commit && app.commit_count_text().is_some() {
+            workspace::panel::draw_change_dot(frame, p, rect, base, icon_clip);
+        }
+        hits.push((rect.intersect(area), HeaderHit::AuxTab(view)));
+    }
+    let right = last.right() + TAB_GAP;
     (
-        Rect::new(x, area.y, (area.right() - x).max(0.0), area.h),
+        Rect::new(right, area.y, (area.right() - right).max(0.0), area.h),
         hits,
     )
 }
 
 /// 辅助标签上的名字。
-pub(super) fn aux_label(tab: AuxTab) -> &'static str {
+pub(in crate::view) fn aux_label(tab: AuxTab) -> &'static str {
     match tab {
+        AuxTab::Files => winc_i18n::t!("workspace-sidebar-files"),
+        AuxTab::Search => winc_i18n::t!("workspace-sidebar-search"),
+        AuxTab::Commit => winc_i18n::t!("workspace-sidebar-commit"),
         AuxTab::Outline => winc_i18n::t!("workspace-outline-title"),
         AuxTab::Result(None) => winc_i18n::t!("workspace-search-dock-tab"),
         AuxTab::Result(Some(kind)) => kind.title(),
+        AuxTab::GitHistory => winc_i18n::t!("workspace-sidebar-git-history"),
     }
 }
 

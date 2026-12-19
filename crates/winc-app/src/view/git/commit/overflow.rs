@@ -10,7 +10,7 @@ use super::*;
 /// 返回 `None`。
 pub(in crate::view) fn commit_overflow(app: &App, frame: &mut Frame<'_>) -> Option<CommitOverflow> {
     // 刷新以后各行还在移动（见 `draw_shift`），按行号对不上。
-    if !app.commit_shown() || !app.idle_pointer() || app.git.commit.shift.is_some() {
+    if !app.commit_visible() || !app.idle_pointer() || app.git.commit.shift.is_some() {
         return None;
     }
     let status = app.git.status.as_ref()?;
@@ -183,7 +183,7 @@ pub(in crate::view) fn draw_commit_overflow(app: &App, frame: &mut Frame<'_>) {
 ///
 /// 底色和列表里的那一段一起淡出（`retracting_color`），写的是收回前的全名，与文件树相同。
 pub(in crate::view) fn draw_commit_overflow_closing(app: &App, frame: &mut Frame<'_>) {
-    if !app.commit_shown() || !app.idle_pointer() || !app.git.commit.names.moving() {
+    if !app.commit_visible() || !app.idle_pointer() || !app.git.commit.names.moving() {
         return;
     }
     let (Some(status), Some(root)) = (app.git.status.as_ref(), app.git.root.as_deref()) else {

@@ -9,6 +9,11 @@ impl App {
     ///
     /// 左键按在按钮上时先不执行，留到松开（见 [`App::release_button`]）。
     pub(in crate::app) fn on_mouse_down(&mut self, button: MouseButton) {
+        let (x, y) = self.pointer.mouse;
+        self.with_pointer_sidebar_layout(x, y, |app| app.on_mouse_down_inner(button));
+    }
+
+    fn on_mouse_down_inner(&mut self, button: MouseButton) {
         // 上一次按下没有收到松开：不再等它。
         self.pointer.deferred_press = None;
         if button == MouseButton::Left && self.defers_press() {
@@ -60,6 +65,29 @@ impl App {
         if self.target_at(px, py) == self.target_at(x, y) {
             self.mouse_pressed(MouseButton::Left);
             self.settle_tree();
+        }
+    }
+
+    /// 这次按下是否落在当前展开的选择面板自己的触发按钮上（侧栏分支胶囊、提交视图的分支行
+    /// 按钮、日志的分支筛选按钮）：点同一个按钮应关闭面板，而不是先关闭再重新打开。
+    fn picker_trigger(&self, target: &Target) -> bool {
+        if !self.overlays.picker.open {
+            return false;
+        }
+        match (self.overlays.picker.anchor, target) {
+            (crate::app::GitAnchor::Sidebar, Target::Panel(crate::app::Hover::BranchName)) => true,
+            (
+                crate::app::GitAnchor::Branch,
+                Target::Panel(crate::app::Hover::Commit(
+                    crate::app::CommitTarget::Branch
+                    | crate::app::CommitTarget::CurrentBranch
+                    | crate::app::CommitTarget::OtherBranch(_),
+                )),
+            ) => true,
+            (crate::app::GitAnchor::Log, Target::Log(crate::app::git::log::LogTarget::Branch)) => {
+                true
+            }
+            _ => false,
         }
     }
 
@@ -338,17 +366,36 @@ impl App {
         }
 
         // 中键点 Git 面板的标签：关闭它，与编辑区、终端面板的标签相同。
-        if button == MouseButton::Middle
-            && self.git_panel_shown()
-            && let Some(&(_, hit)) =
-                (self.hits.git_panel.iter()).find(|(rect, _)| rect.contains(x, y))
-        {
-            match hit {
-                PanelHit::Tab(i) | PanelHit::Close(i) => {
-                    self.close_panel_log(i);
-                    return;
+        if button == MouseButton::Middle {
+            let mut git = self
+                .hits
+                .git_panel
+                .iter()
+                .find(|(rect, _)| rect.contains(x, y))
+                .map(|(_, hit)| *hit);
+            if git.is_none() {
+                git = self
+                    .hits
+                    .panel_bar
+                    .iter()
+                    .flatten()
+                    .find_map(|(rect, hit)| {
+                        rect.contains(x, y)
+                            .then(|| match hit {
+                                crate::app::terminal::HeaderHit::Git(hit) => Some(*hit),
+                                _ => None,
+                            })
+                            .flatten()
+                    });
+            }
+            if let Some(hit) = git {
+                match hit {
+                    PanelHit::Tab(i) | PanelHit::Close(i) => {
+                        self.close_panel_log(i);
+                        return;
+                    }
+                    _ => {}
                 }
-                _ => {}
             }
         }
 
@@ -457,6 +504,11 @@ impl App {
             }
             target => target,
         };
+        // 点在选择面板自己的触发按钮上：只关闭面板，不再把这次点击重新打开面板。
+        if self.picker_trigger(&target) {
+            self.close_picker();
+            return;
+        }
         // 点在快速打开、名字输入框以外：先收尾，再按点到的部件处理这次按下。
         if self.settles_outside_press(&target) {
             self.settle_outside_press();
@@ -808,6 +860,8 @@ impl App {
                 }
                 self.set_focus(Focus::Terminal);
                 match hit {
+                    HeaderHit::Terminal(dock) => self.show_terminal_in_dock(dock),
+                    HeaderHit::Git(hit) => self.press_git_panel(hit),
                     HeaderHit::AuxTab(tab) => {
                         self.show_aux_tab(tab);
                         self.pointer.drag = Drag::AuxTab {
@@ -839,17 +893,9 @@ impl App {
                     HeaderHit::New => self.new_terminal_tab(),
                     HeaderHit::ShellMenu => self.open_terminal_shell_menu(),
                     HeaderHit::Restart => self.request_terminal_restart(),
-                    HeaderHit::Position if self.aux_tab_shown_in_group(self.terminal.group_at) => {
-                        let dock = self.terminal.group_dock(self.terminal.group_at);
-                        if let Some(tab) = self.shown_aux_tab_in(dock) {
-                            self.move_aux_tab(tab, !self.aux_tab_right(tab));
-                        }
-                    }
-                    HeaderHit::Position => self.toggle_terminal_position(),
                     HeaderHit::Maximize => self.toggle_terminal_maximized(),
                     HeaderHit::Split => self.split_terminal(),
                     HeaderHit::Hide => self.collapse_terminal_dock(),
-                    HeaderHit::Editor => self.move_terminal_to_editor(),
                     HeaderHit::Panel => self.move_terminal_to_panel(),
                     HeaderHit::Run(_) | HeaderHit::Find(_) => {}
                 }

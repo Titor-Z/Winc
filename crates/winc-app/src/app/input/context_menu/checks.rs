@@ -328,8 +328,8 @@ impl App {
                 })
             }
             MenuCommand::SplitPreviewPosition(position) => self.split_position() == position,
-            MenuCommand::OutlinePosition(position) => {
-                self.config.outline_position.unwrap_or_default() == position
+            MenuCommand::TabClosePosition(position) => {
+                self.config.tab_close_button_position.unwrap_or_default() == position
             }
             MenuCommand::TerminalPosition(right) => self.terminal_right() == right,
             MenuCommand::TerminalTabPosition(right) => {

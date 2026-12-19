@@ -264,7 +264,7 @@ impl Setting {
             | Setting::BackgroundFit
             | Setting::TextWidth
             | Setting::SplitPreviewPosition
-            | Setting::OutlinePosition
+            | Setting::TabCloseButtonPosition
             | Setting::DefaultLanguage
             | Setting::Zoom
             | Setting::RenderWhitespace

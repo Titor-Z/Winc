@@ -52,8 +52,8 @@ pub(crate) use git::changes::{ChangeTarget, MARK_W, mark_x, ruler_rows};
 pub(crate) use git::commit::{
     ActionStrip, COMMIT_ROW, CardState, CommitDrawer, CommitGroup, CommitLabels, CommitName,
     CommitOverflow, CommitParts, CommitRow, CommitRows, CommitScope, CommitSort, CommitTarget,
-    DRAWER_TOP, HistoryLine, HistoryTarget, MESSAGE_LINE, MESSAGE_PAD, OtherGroup, OtherRow,
-    PeekView, StashLine, SyncState, WorktreeLine,
+    DRAWER_TOP, HistoryLine, HistoryTarget, MARGIN, MESSAGE_LINE, MESSAGE_PAD, OtherGroup,
+    OtherRow, PeekView, StashLine, SyncState, WorktreeLine,
 };
 pub use hover::Hover;
 #[cfg(test)]

@@ -56,10 +56,9 @@ use find_bar::draw_search;
 use overlays::{draw_conflict, draw_goto, draw_notice_stack, draw_picker};
 use status::draw_status;
 use workspace::sidebar::{
-    draw_sidebar, draw_sidebar_button, draw_tree_overflow, draw_tree_overflow_closing,
-    tree_overflow,
+    draw_sidebar, draw_tree_overflow, draw_tree_overflow_closing, tree_overflow,
 };
-use workspace::top_bar::{draw_top_bar, draw_window_controls};
+use workspace::top_bar::{draw_top_bar, draw_top_tools, draw_window_controls};
 
 /// 新的结果还没有到达时，上一次的结果（搜索对话框的各处匹配、重新读取的日志）的不透明度。
 const STALE_ALPHA: f32 = 0.45;
@@ -276,8 +275,8 @@ fn draw_contents(app: &mut App, frame: &mut Frame<'_>) {
         }
     }
     git::panel::draw_git_panel(app, frame);
-    // 侧栏开关和窗口按钮画在终端之上：面板在右边、最大化且侧栏收起时伸到它们下面。
-    draw_sidebar_button(app, frame);
+    // 顶栏右端的工具按钮和窗口按钮画在终端之上：面板在右边、最大化且侧栏收起时伸到它们下面。
+    draw_top_tools(app, frame);
     draw_window_controls(app, frame);
     draw_status(app, frame);
     draw_island_corners(app, frame, !covered && !git_full, !git_full);

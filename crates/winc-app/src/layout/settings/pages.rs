@@ -289,6 +289,7 @@ impl SettingsPage {
                         S::RenameOnTabClick,
                         S::NewFileOnDoubleClick,
                         S::FullTabNames,
+                        S::TabCloseButtonPosition,
                         S::MaxTabs,
                         S::HttpResponseBeside,
                     ],
@@ -314,10 +315,7 @@ impl SettingsPage {
                         S::DropFolder,
                     ],
                 ),
-                group(
-                    t!("settings-group-outline"),
-                    vec![S::Outline, S::OutlinePosition],
-                ),
+                group(t!("settings-group-outline"), vec![S::Outline]),
                 group(t!("settings-group-find"), vec![S::FindInFiles]),
             ],
             SettingsPage::Markdown => vec![
@@ -676,6 +674,7 @@ impl Setting {
             S::WholeLines | S::CursorStyle | S::SmoothCaret => SettingsPage::Editor,
             S::CursorBlinking | S::DragAndDrop | S::AutoPair(_) => SettingsPage::Editor,
             S::FullTabNames
+            | S::TabCloseButtonPosition
             | S::CloseTabOnDoubleClick
             | S::RenameOnTabClick
             | S::NewFileOnDoubleClick
@@ -698,7 +697,6 @@ impl Setting {
             | S::CopyPathSeparator
             | S::CopyRelativePathSeparator
             | S::Outline
-            | S::OutlinePosition
             | S::FindInFiles => SettingsPage::Files,
             S::AutoReveal => SettingsPage::Files,
             S::MarkdownFont

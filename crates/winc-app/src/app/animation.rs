@@ -672,7 +672,7 @@ impl App {
                 || self.git.branch.finished.is_some()
                 || self.commit_refreshing()
                 || self.git.commit.generating.running())
-                && self.commit_shown())
+                && self.commit_visible())
     }
 }
 

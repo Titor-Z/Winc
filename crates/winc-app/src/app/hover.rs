@@ -25,6 +25,8 @@ pub enum Hover {
     /// 选择面板里的一个按钮。
     PickerPart(PickerPart),
     ProjectName,
+    /// 侧栏项目名右侧的分支胶囊。
+    BranchName,
     SidebarButton,
     NewTab,
     /// 标签栏无法容纳全部标签时显示在最右端的「⌄」，用于列出全部标签。
@@ -165,10 +167,9 @@ impl Hover {
             self,
             Hover::TreeTool(_)
                 | Hover::TerminalHeader(
-                    terminal::HeaderHit::Position
+                    terminal::HeaderHit::AuxTab(_)
                         | terminal::HeaderHit::SearchDialog
                         | terminal::HeaderHit::Maximize
-                        | terminal::HeaderHit::Editor
                         | terminal::HeaderHit::Panel
                         | terminal::HeaderHit::Split
                         | terminal::HeaderHit::ShellMenu
@@ -180,7 +181,6 @@ impl Hover {
                     StatusItem::Position
                         | StatusItem::Terminal
                         | StatusItem::OtherTerminal
-                        | StatusItem::GitPanel
                         | StatusItem::Remote
                         | StatusItem::Notices
                         | StatusItem::Lsp
@@ -196,12 +196,12 @@ impl Hover {
                     CommitTarget::File(_) | CommitTarget::Dir(_) | CommitTarget::Sticky(..)
                 )
                 | Hover::GitPanel(
-                    git::panel::PanelHit::ToEditor
-                        | git::panel::PanelHit::ToPanel
+                    git::panel::PanelHit::ToPanel
                         | git::panel::PanelHit::Maximize
                         | git::panel::PanelHit::Hide
                 )
                 | Hover::Commit(CommitTarget::Generate)
+                | Hover::BranchName
                 | Hover::SidebarButton
                 | Hover::Tab(..)
                 | Hover::TabList
@@ -294,15 +294,12 @@ impl Hover {
                         | git::combined::CombinedHit::View
                 )
                 | Hover::Commit(
-                    CommitTarget::Log
-                        | CommitTarget::History(HistoryTarget::Log | HistoryTarget::Commit(_))
+                    CommitTarget::History(HistoryTarget::Log | HistoryTarget::Commit(_))
                         | CommitTarget::Sync
-                        | CommitTarget::Location
                         | CommitTarget::StashDropAll
                         | CommitTarget::WorktreeNew
                         | CommitTarget::WorktreeMenu(_)
                         | CommitTarget::Refresh
-                        | CommitTarget::CollapseAll
                         | CommitTarget::More
                         | CommitTarget::Commit
                         | CommitTarget::CommitMenu

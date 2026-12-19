@@ -2,7 +2,11 @@
 samples/
 .DS_Store
 release/out/
-docs/
+docs/*
+!docs/Taolun.md
+!docs/Release.md
+!docs/Cognition.md
+AGENTS.md
 .idea/
 .devin/
 .claude/

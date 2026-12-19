@@ -1,4 +1,4 @@
-//! 顶栏绘制：标签栏和新建标签按钮，由应用绘制标题栏时两端还有窗口按钮。
+//! 顶栏绘制：标签栏和新建标签按钮，右端的工具按钮，由应用绘制标题栏时两端还有窗口按钮。
 
 use super::sidebar::git_color;
 use super::*;
@@ -6,9 +6,95 @@ use crate::app::TabHit;
 
 /// 绘制顶栏：底色与编辑区相同，与下方的代码区之间不绘制分隔线。
 ///
-/// 标签为胶囊形状，一直排到顶栏右端；右端不放按钮。
+/// 标签为胶囊形状，排到右侧工具按钮的左边。
 pub(in crate::view) fn draw_top_bar(app: &mut App, frame: &mut Frame<'_>) {
     draw_tabs(app, frame);
+}
+
+/// 绘制顶栏右端的工具按钮：侧栏开关、终端面板开关、另一侧终端面板开关和设置。
+///
+/// 按钮紧挨在右侧窗口按钮左边（没有窗口按钮时靠顶栏右端）。终端相关按钮随模块和面板状态出现、
+/// 消失：宽度随之伸缩并淡入淡出，出现途中点不到。
+pub(in crate::view) fn draw_top_tools(app: &App, frame: &mut Frame<'_>) {
+    use crate::app::StatusItem;
+    let p = &*app.palette;
+    let window = app.layout.window;
+
+    let button = app.layout.sidebar_button;
+    if button.w > 0.0 {
+        let hovered = app.pointer.hover == Hover::SidebarButton;
+        draw_button(frame, p, button, window, hovered, false);
+        icons::sidebar(
+            frame,
+            center(button),
+            app.sidebar_open(),
+            p.text_muted,
+            button,
+        );
+    }
+
+    let enabled = app.terminal_enabled();
+    let share = app.motion.module_fx.terminal.share(enabled);
+    let button = app.layout.terminal_button;
+    if share > 0.0 && button.w > 0.0 {
+        let opacity = app.motion.module_fx.terminal.opacity(enabled);
+        let item = StatusItem::Terminal;
+        let hovered = enabled && app.pointer.hover == Hover::Status(item);
+        frame.with_opacity(opacity, |frame| {
+            draw_button(frame, p, button, window, hovered, false);
+        });
+        let open = app.terminal.primary.open;
+        let color = if open || hovered {
+            p.text
+        } else {
+            p.text_muted
+        };
+        icons::terminal(frame, center(button), color.alpha(opacity), window);
+        let t = &app.terminal;
+        let unseen = (0..t.group_count())
+            .filter(|&at| {
+                if t.editor_at(at).is_none()
+                    && t.group_dock(at) == crate::app::terminal::Dock::Other
+                {
+                    !t.group_shown(at)
+                } else {
+                    !open
+                }
+            })
+            .flat_map(|at| t.group_tabs(at))
+            .filter_map(|tab| tab.group_mark())
+            .filter(|&mark| mark != crate::app::terminal::TabMark::Busy);
+        if let Some(mark) = unseen.min() {
+            let dot = crate::view::terminal::mark_color(p, mark);
+            let at = Rect::new(button.right() - 7.0, button.y + 2.0, 5.0, 5.0);
+            frame.rect_clipped(at, 2.5, dot.alpha(opacity), window);
+        }
+    }
+
+    let enabled = app.other_terminal_button();
+    let share = app.motion.module_fx.other_terminal.share(enabled);
+    let button = app.layout.other_terminal_button;
+    if share > 0.0 && button.w > 0.0 {
+        let opacity = app.motion.module_fx.other_terminal.opacity(enabled);
+        let item = StatusItem::OtherTerminal;
+        let hovered = enabled && app.pointer.hover == Hover::Status(item);
+        frame.with_opacity(opacity, |frame| {
+            draw_button(frame, p, button, window, hovered, false);
+        });
+        let lit = app.terminal.other.open || hovered;
+        let color = if lit { p.text } else { p.text_muted };
+        let side = app.dock_right(app.right_dock());
+        icons::panel(frame, center(button), side, color.alpha(opacity), window);
+    }
+
+    let button = app.layout.settings_button;
+    if button.w > 0.0 {
+        let item = StatusItem::Settings;
+        let hovered = app.pointer.hover == Hover::Status(item);
+        draw_button(frame, p, button, window, hovered, false);
+        let color = if hovered { p.text } else { p.text_muted };
+        icons::gear(frame, center(button), color, window);
+    }
 }
 
 /// 绘制顶栏两端的窗口按钮（最小化、最大化或还原、关闭），由应用绘制标题栏时才有。
@@ -363,7 +449,8 @@ fn draw_tabs(app: &mut App, frame: &mut Frame<'_>) {
                 let full = Rect::new(tab.x, tab.y, ghost.width, tab.h);
                 draw_tab_fill(frame, p, full, true, false, clip);
             }
-            let icon = (tab.x + 10.0, icon_center_y(app, tab, app.fonts.ui));
+            let icon_x = tab_icon_x(tab, close_position(app));
+            let icon = (icon_x, icon_center_y(app, tab, app.fonts.ui));
             let text_x = if ghost.log {
                 let c = (icon.0 + icons::FILE_WIDTH / 2.0, icon.1);
                 icons::git(frame, c, 1.0, p.accent, clip);
@@ -667,8 +754,12 @@ fn draw_tab(
         draw_tab_fill(frame, p, tab, active, hovered, view);
     }
 
-    // 图标按 `tab_icon_name` 取；日志标签绘制 Git 的图标。
-    let icon = (tab.x + 10.0, icon_center_y(app, tab, app.fonts.ui));
+    // 图标按 `tab_icon_name` 取；日志标签绘制 Git 的图标。关闭按钮在左侧时，图标排在按钮右边。
+    let position = close_position(app);
+    let icon = (
+        tab_icon_x(tab, position),
+        icon_center_y(app, tab, app.fonts.ui),
+    );
     let cx = if doc.log.is_some() {
         let c = (icon.0 + icons::FILE_WIDTH / 2.0, icon.1);
         // 实色的强调色，与文件标签的彩色图标同样醒目。
@@ -690,9 +781,13 @@ fn draw_tab(
     } else {
         p.text_muted
     };
-    let close = tab_close(tab);
+    let close = tab_close(tab, position);
+    let field_end = match position {
+        winc_config::TabCloseButtonPosition::Left => tab.right() - 10.0,
+        winc_config::TabCloseButtonPosition::Right => close.x - 4.0,
+    };
     if let Some((_, field)) = rename.as_mut().filter(|(id, _)| *id == doc.id) {
-        let field_rect = Rect::new(cx, tab.y + 2.0, (close.x - 4.0 - cx).max(0.0), tab.h - 4.0);
+        let field_rect = Rect::new(cx, tab.y + 2.0, (field_end - cx).max(0.0), tab.h - 4.0);
         *rename_rect = Some(field_rect.intersect(view));
         let focused = app.focus == crate::app::Focus::TabRename;
         *rename_caret = frame.within(view, |frame| {
@@ -783,10 +878,27 @@ pub(in crate::view) fn draw_tab_fill(
     }
 }
 
-/// 标签的关闭按钮：固定在标签右端，所有标签的关闭按钮位置一致。
-pub(in crate::view) fn tab_close(tab: Rect) -> Rect {
+/// 返回编辑器标签关闭按钮当前的位置（`editor.tabCloseButtonPosition`）。
+fn close_position(app: &App) -> winc_config::TabCloseButtonPosition {
+    app.config.tab_close_button_position.unwrap_or_default()
+}
+
+/// 标签图标左边缘的横坐标：关闭按钮在右侧时图标在左端，在左侧时图标排在按钮右边。
+fn tab_icon_x(tab: Rect, position: winc_config::TabCloseButtonPosition) -> f32 {
+    match position {
+        winc_config::TabCloseButtonPosition::Left => tab.x + 6.0 + 16.0 + 6.0,
+        winc_config::TabCloseButtonPosition::Right => tab.x + 10.0,
+    }
+}
+
+/// 标签的关闭按钮：在标签右端，或在左端（`position`）。所有标签的关闭按钮位置一致。
+pub(in crate::view) fn tab_close(tab: Rect, position: winc_config::TabCloseButtonPosition) -> Rect {
     let y = tab.y + (tab.h - 16.0) / 2.0;
-    Rect::new(tab.right() - 6.0 - 16.0, y, 16.0, 16.0)
+    let x = match position {
+        winc_config::TabCloseButtonPosition::Left => tab.x + 6.0,
+        winc_config::TabCloseButtonPosition::Right => tab.right() - 6.0 - 16.0,
+    };
+    Rect::new(x, y, 16.0, 16.0)
 }
 
 /// 绘制关闭按钮；`on` 为真（鼠标在按钮上）时垫一个圆底。

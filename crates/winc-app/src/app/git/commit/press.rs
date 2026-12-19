@@ -103,12 +103,10 @@ impl App {
     /// 处理提交视图中按钮类的目标：工具按钮、位置与分支、同步、提交和上一次提交。
     fn press_commit_button(&mut self, target: CommitTarget) {
         match target {
-            CommitTarget::Log => self.git_show_log(),
             CommitTarget::Refresh => {
                 self.git.commit.refreshed = Some(Instant::now());
                 self.git_refresh();
             }
-            CommitTarget::CollapseAll => self.set_all_commit_collapsed(true),
             CommitTarget::More => {
                 let tools = self.commit_parts().tools;
                 let more = tools.iter().find(|(_, t)| *t == CommitTarget::More);
@@ -119,7 +117,6 @@ impl App {
                     menu_below(rect),
                 );
             }
-            CommitTarget::Location => self.open_places(true),
             CommitTarget::Branch | CommitTarget::CurrentBranch => {
                 self.open_branch_picker(GitAnchor::Branch);
             }

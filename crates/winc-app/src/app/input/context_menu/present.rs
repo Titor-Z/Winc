@@ -32,6 +32,10 @@ impl App {
     /// 文件树中点中的那一行先被选中，点在空白处表示根目录。其他位置没有菜单。设置浮层或
     /// 快速打开面板打开时不处理，点在卡片、补全列表等遮挡下方的部件上时也不处理。
     pub(in crate::app) fn context_click(&mut self, x: f32, y: f32) {
+        self.with_pointer_sidebar_layout(x, y, |app| app.context_click_inner(x, y));
+    }
+
+    fn context_click_inner(&mut self, x: f32, y: f32) {
         // 审阅三栏：右键在哪一栏，菜单里就只给那一栏的「逐行追溯」；其他位置一律清掉。
         self.git.merge.menu_part = self.merge_review_part_at(x, y);
         if self.settings.open
@@ -116,7 +120,7 @@ impl App {
         } else if self.tabs.new_tab.contains(x, y) {
             MenuTarget::NewTabContext
         } else if self.panels.sidebar.visible
-            && self.panels.sidebar.view == SidebarView::Files
+            && self.active_sidebar_view() == Some(SidebarView::Files)
             && (self.layout.tree.contains(x, y) || self.in_tree_overflow(x, y))
             && self.editor.workspace.is_some()
         {
@@ -150,6 +154,8 @@ impl App {
             MenuTarget::CommitGroup(root, group)
         } else if let Some(path) = self.commit_context_target(x, y) {
             MenuTarget::CommitFile(path)
+        } else if let Some(tab) = self.view_tab_context_target(x, y) {
+            MenuTarget::AuxTab(tab)
         } else if self.in_commit_overflow(x, y) {
             // 改动行伸出侧栏的一段遮挡下方；其中的按钮没有菜单，右键点击不传给下方。
             return;
@@ -292,8 +298,8 @@ impl App {
             MenuTarget::SplitPreviewPosition => (winc_config::SplitPosition::ALL.into_iter())
                 .map(|position| MenuEntry::Item(MenuCommand::SplitPreviewPosition(position), true))
                 .collect(),
-            MenuTarget::OutlinePosition => (winc_config::OutlinePosition::ALL.into_iter())
-                .map(|position| MenuEntry::Item(MenuCommand::OutlinePosition(position), true))
+            MenuTarget::TabClosePosition => (winc_config::TabCloseButtonPosition::ALL.into_iter())
+                .map(|position| MenuEntry::Item(MenuCommand::TabClosePosition(position), true))
                 .collect(),
             MenuTarget::DefaultLanguage => {
                 document_language_menu(self.editor.languages(), false, &[])
@@ -607,23 +613,66 @@ impl App {
                 menu
             }
             MenuTarget::AuxTab(tab) => {
-                let mut menu = vec![MenuEntry::Item(
-                    MenuCommand::MoveAuxTabs(!self.aux_tab_right(*tab)),
-                    true,
-                )];
-                if *tab == crate::app::AuxTab::Outline {
-                    let sidebar = winc_config::OutlinePosition::Sidebar;
-                    menu.push(MenuEntry::Item(MenuCommand::MoveOutline(sidebar), true));
+                use crate::app::workspace::aux_tabs::ViewPlacement;
+                let place = self.view_placement(*tab);
+                let mut menu = Vec::new();
+                match place {
+                    ViewPlacement::Right | ViewPlacement::Bottom => {
+                        if *tab != crate::app::AuxTab::Result(None)
+                            && (tab.sidebar_view().is_some() || *tab == crate::app::AuxTab::Outline)
+                        {
+                            menu.push(MenuEntry::Item(
+                                MenuCommand::MoveView(*tab, ViewPlacement::Left),
+                                true,
+                            ));
+                        }
+                        if *tab == crate::app::AuxTab::Outline {
+                            if place != ViewPlacement::Right {
+                                menu.push(MenuEntry::Item(
+                                    MenuCommand::MoveView(*tab, ViewPlacement::Right),
+                                    true,
+                                ));
+                            }
+                            if place != ViewPlacement::Bottom {
+                                menu.push(MenuEntry::Item(
+                                    MenuCommand::MoveView(*tab, ViewPlacement::Bottom),
+                                    true,
+                                ));
+                            }
+                            menu.push(MenuEntry::Item(
+                                MenuCommand::MoveView(*tab, ViewPlacement::FilesBottom),
+                                true,
+                            ));
+                        } else {
+                            let other = if place == ViewPlacement::Right {
+                                ViewPlacement::Bottom
+                            } else {
+                                ViewPlacement::Right
+                            };
+                            menu.push(MenuEntry::Item(MenuCommand::MoveView(*tab, other), true));
+                        }
+                    }
+                    ViewPlacement::Left | ViewPlacement::FilesBottom => {
+                        menu.push(MenuEntry::Item(
+                            MenuCommand::MoveView(*tab, ViewPlacement::Right),
+                            true,
+                        ));
+                        menu.push(MenuEntry::Item(
+                            MenuCommand::MoveView(*tab, ViewPlacement::Bottom),
+                            true,
+                        ));
+                    }
                 }
                 menu
             }
-            MenuTarget::OutlineHeader => [
-                winc_config::OutlinePosition::Bottom,
-                winc_config::OutlinePosition::Right,
-            ]
-            .into_iter()
-            .map(|position| MenuEntry::Item(MenuCommand::MoveOutline(position), true))
-            .collect(),
+            MenuTarget::OutlineHeader => {
+                use crate::app::workspace::aux_tabs::ViewPlacement;
+                let outline = crate::app::AuxTab::Outline;
+                vec![
+                    MenuEntry::Item(MenuCommand::MoveView(outline, ViewPlacement::Right), true),
+                    MenuEntry::Item(MenuCommand::MoveView(outline, ViewPlacement::Bottom), true),
+                ]
+            }
             // 块把手菜单：作用在被点击把手的那个单元上。
             MenuTarget::MarkdownBlock(element, _) => block_menu(self, *element),
             MenuTarget::TerminalTab(id) => vec![
@@ -1234,7 +1283,7 @@ impl App {
                 | MenuTarget::BackgroundFit
                 | MenuTarget::TextWidth
                 | MenuTarget::SplitPreviewPosition
-                | MenuTarget::OutlinePosition
+                | MenuTarget::TabClosePosition
                 | MenuTarget::DefaultLanguage
                 | MenuTarget::TerminalPosition
                 | MenuTarget::TerminalTabPosition
@@ -1270,7 +1319,7 @@ impl App {
             MenuTarget::BackgroundFit => Some(Setting::BackgroundFit),
             MenuTarget::TextWidth => Some(Setting::TextWidth),
             MenuTarget::SplitPreviewPosition => Some(Setting::SplitPreviewPosition),
-            MenuTarget::OutlinePosition => Some(Setting::OutlinePosition),
+            MenuTarget::TabClosePosition => Some(Setting::TabCloseButtonPosition),
             MenuTarget::DefaultLanguage => Some(Setting::DefaultLanguage),
             MenuTarget::TerminalPosition => Some(Setting::TerminalPosition),
             MenuTarget::TerminalTabPosition => Some(Setting::TerminalTabPosition),
@@ -1395,7 +1444,9 @@ impl App {
     pub(in crate::app) fn open_project_menu(&mut self) {
         self.git_discover();
         self.git_scan_repositories();
-        let hit = self.hits.project;
+        let hit = self.project_hit();
+        self.overlays.project_menu_right = self.sidebar_hits_on_right();
+        self.overlays.project_menu_bottom = self.sidebar_hits_on_bottom();
         self.open_button_menu(MenuButton::Project, MenuTarget::Project, menu_below(hit));
     }
 

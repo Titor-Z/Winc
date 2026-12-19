@@ -169,3 +169,68 @@ fn related_file_results_require_the_original_pane_and_document() {
     assert!(superseded.send(Some(path)).is_err());
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+/// 关闭按钮设在左侧（`editor.tabCloseButtonPosition`）时画在标签左端，点击它关闭标签。
+#[test]
+fn tab_close_button_can_sit_on_the_left() {
+    let dir = sample_folder("tab-close-left");
+    let mut app = app_with(&dir.join("short.rs"), false);
+    app.config.tab_close_button_position = Some(winc_config::TabCloseButtonPosition::Left);
+    paint(&mut app);
+    let hit = *app.hits.tabs.iter().find(|h| h.index == 0).unwrap();
+    assert_eq!(hit.close.x, hit.tab.x + 6.0);
+    assert!(hit.close.right() < hit.tab.x + 40.0);
+    // 点在标签左侧原来放关闭按钮的位置仍能关闭。
+    let (x, y) = (
+        hit.close.x + hit.close.w / 2.0,
+        hit.close.y + hit.close.h / 2.0,
+    );
+    app.on_mouse_move(x, y);
+    app.on_mouse_down(MouseButton::Left);
+    app.on_mouse_up(MouseButton::Left);
+    assert_eq!(app.editor.tab_count(), 0);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// 顶栏右端的工具按钮紧挨右侧窗口按钮左边，标签栏让出它们的宽度；设置按钮在终端开关右边。
+#[test]
+fn top_bar_tools_sit_left_of_window_controls() {
+    let dir = sample_folder("top-tools");
+    let mut app = app_with(&dir.join("short.rs"), false);
+    app.config.terminal_enabled = Some(true);
+    paint(&mut app);
+    let l = app.layout;
+    assert!(l.sidebar_button.right() < l.terminal_button.x);
+    assert!(l.terminal_button.right() < l.settings_button.x);
+    assert_eq!(
+        l.settings_button.right(),
+        l.window.right() - 8.0 - crate::theme::ISLAND_MARGIN
+    );
+    assert!(l.tabs.right() <= l.sidebar_button.x - crate::theme::TAB_GAP);
+    // 设置按钮打开设置，侧栏开关切换侧栏。
+    let center = |r: Rect| (r.x + r.w / 2.0, r.y + r.h / 2.0);
+    click(&mut app, center(l.settings_button));
+    assert!(app.settings.open);
+    app.settings.open = false;
+
+    app.window.controls = true;
+    app.set_window_controls(WindowControls::default());
+    paint(&mut app);
+    let l = app.layout;
+    assert!(l.controls.w > 0.0);
+    assert_eq!(
+        l.settings_button.right(),
+        l.controls.x - crate::theme::TAB_GAP
+    );
+    assert!(l.tabs.right() <= l.sidebar_button.x - crate::theme::TAB_GAP);
+    // 工具按钮按客户区接收点击，不触发拖动标题栏。
+    assert!(app.caption_controls().contains(&l.settings_button));
+    app.config.terminal_enabled = Some(false);
+    paint(&mut app);
+    assert_eq!(app.layout.terminal_button.w, 0.0);
+    assert_eq!(
+        app.layout.settings_button.right(),
+        app.layout.controls.x - crate::theme::TAB_GAP
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}

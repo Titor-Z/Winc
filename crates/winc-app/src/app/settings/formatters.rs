@@ -717,7 +717,7 @@ impl App {
             | Setting::BackgroundFit
             | Setting::TextWidth
             | Setting::SplitPreviewPosition
-            | Setting::OutlinePosition
+            | Setting::TabCloseButtonPosition
             | Setting::DefaultLanguage
             | Setting::TerminalPosition
             | Setting::TerminalTabPosition
@@ -757,7 +757,7 @@ impl App {
                     Setting::BackgroundFit => MenuTarget::BackgroundFit,
                     Setting::TextWidth => MenuTarget::TextWidth,
                     Setting::SplitPreviewPosition => MenuTarget::SplitPreviewPosition,
-                    Setting::OutlinePosition => MenuTarget::OutlinePosition,
+                    Setting::TabCloseButtonPosition => MenuTarget::TabClosePosition,
                     Setting::DefaultLanguage => MenuTarget::DefaultLanguage,
                     Setting::TerminalPosition => MenuTarget::TerminalPosition,
                     Setting::TerminalTabPosition => MenuTarget::TerminalTabPosition,

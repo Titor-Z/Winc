@@ -23,6 +23,16 @@ pub struct AuxSession {
     pub height: f32,
     /// 右侧辅助栏的宽度（逻辑像素），0 表示默认值。
     pub width: f32,
+    /// 底部视图区中的视图顺序。
+    pub bottom_views: Vec<String>,
+    /// 底部正在显示的视图（终端或空白时为 `None`）。
+    pub bottom_active: Option<String>,
+    /// 右侧视图区中的视图顺序：`files`、`search`、`commit`、`outline`、`results`、`bookmarks`。
+    pub right_views: Vec<String>,
+    /// 左侧栏的视图顺序：`files`、`search`、`commit`。
+    pub left_views: Vec<String>,
+    /// 右侧正在显示的视图（终端或空白时为 `None`）。
+    pub right_active: Option<String>,
 }
 
 /// 辅助标签的种类。
@@ -102,6 +112,7 @@ pub(super) fn aux_json(aux: &AuxSession) -> Json {
         }
         Json::object(fields)
     };
+    let names = |items: &[String]| Json::Array(items.iter().cloned().map(Json::String).collect());
     let mut fields = vec![
         ("tabs", Json::Array(tabs.collect())),
         ("bottom", panel(&aux.bottom)),
@@ -109,6 +120,21 @@ pub(super) fn aux_json(aux: &AuxSession) -> Json {
         ("height", number(aux.height)),
         ("width", number(aux.width)),
     ];
+    if !aux.bottom_views.is_empty() {
+        fields.push(("bottomViews", names(&aux.bottom_views)));
+    }
+    if let Some(active) = &aux.bottom_active {
+        fields.push(("bottomActive", Json::String(active.clone())));
+    }
+    if !aux.right_views.is_empty() {
+        fields.push(("rightViews", names(&aux.right_views)));
+    }
+    if !aux.left_views.is_empty() {
+        fields.push(("leftViews", names(&aux.left_views)));
+    }
+    if let Some(active) = &aux.right_active {
+        fields.push(("rightActive", Json::String(active.clone())));
+    }
     if let Some(s) = &aux.search {
         let mut search = vec![
             ("query", Json::String(s.query.clone())),
@@ -184,6 +210,15 @@ pub(super) fn read_aux(s: &BTreeMap<String, Json>) -> Option<AuxSession> {
             AuxKind::Bookmarks => true,
         })
         .collect();
+    let strings = |key: &str| {
+        a.get(key)
+            .and_then(Json::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(Json::as_str)
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
+    };
     Some(AuxSession {
         tabs,
         search,
@@ -192,5 +227,16 @@ pub(super) fn read_aux(s: &BTreeMap<String, Json>) -> Option<AuxSession> {
         right: panel("right"),
         height: number("height"),
         width: number("width"),
+        bottom_views: strings("bottomViews"),
+        bottom_active: a
+            .get("bottomActive")
+            .and_then(Json::as_str)
+            .map(str::to_owned),
+        right_views: strings("rightViews"),
+        left_views: strings("leftViews"),
+        right_active: a
+            .get("rightActive")
+            .and_then(Json::as_str)
+            .map(str::to_owned),
     })
 }

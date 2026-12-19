@@ -23,22 +23,26 @@ use crate::theme::SCROLLBAR_HIT;
 
 /// 绘制侧栏：
 ///
-/// - 顶栏（窗口按钮和侧栏开关右边）：视图切换图标（文件、搜索、提交），见
+/// - 顶栏（窗口按钮右边、顶栏右端工具按钮左边）：视图切换图标（文件、搜索、提交），见
 ///   [`panel::draw_view_tabs`]；
-/// - 第二行：左边是项目和分支的上下文栏（[`draw_context_bar`]，三个视图都一样），
+/// - 第二行：左边是项目的上下文栏（[`draw_context_bar`]，三个视图都一样；分支胶囊只在文件
+///   和提交视图显示，搜索视图隐藏）,
 ///   右端是当前视图的工具按钮；
 /// - 下面是当前视图：文件树（底部是可以展开的大纲，见 [`outline::draw_outline`]）、全局搜索
 ///   面板或提交视图。
 pub(in crate::view) fn draw_sidebar(app: &mut App, frame: &mut Frame<'_>) {
     panel::draw_view_tabs(app, frame);
+    let Some(view) = app.left_active_view() else {
+        return;
+    };
 
-    if app.panels.sidebar.view == SidebarView::Search {
+    if view == SidebarView::Search {
         let right = if app.editor.workspace.is_some() {
             app.panel_parts().tools[0].0.x - 4.0
         } else {
             app.layout.sidebar_header.right() - 8.0
         };
-        let bar = ContextBar::new(app, frame);
+        let bar = ContextBar::new(app, frame, false);
         draw_context_bar(app, frame, &bar, right);
         if let Some(caret) = panel::draw_panel(app, frame) {
             app.ime.cursor = Some(caret);
@@ -47,8 +51,12 @@ pub(in crate::view) fn draw_sidebar(app: &mut App, frame: &mut Frame<'_>) {
         return;
     }
 
-    if app.panels.sidebar.view == SidebarView::Commit {
+    if view == SidebarView::Commit {
         draw_commit_view(app, frame);
+        return;
+    }
+
+    if view == SidebarView::GitHistory {
         return;
     }
 
@@ -59,12 +67,67 @@ pub(in crate::view) fn draw_sidebar(app: &mut App, frame: &mut Frame<'_>) {
     }
 }
 
-/// 绘制提交视图：标题行左边是上下文栏，右端是工具按钮，下面是工作区的改动。
+/// 绘制右侧或底部视图区 `dock` 中停靠的侧栏视图（文件、搜索、提交）；顶部胶囊标签由终端
+/// 标题栏绘制。
+///
+/// 只看 `dock` 中实际展开并正在显示的视图：另一侧面板即使保存着活动视图（面板已收起），
+/// 也不影响这一侧的绘制。
+pub(in crate::view) fn draw_docked_view(
+    app: &mut App,
+    frame: &mut Frame<'_>,
+    dock: crate::app::terminal::Dock,
+) {
+    let Some(view) = app
+        .shown_aux_tab_in(dock)
+        .and_then(|tab| tab.sidebar_content_view())
+    else {
+        return;
+    };
+    app.with_dock_sidebar_layout(dock, |app| {
+        let area = app.layout.sidebar;
+        let p = &*app.palette;
+        let top = crate::theme::TOP_BAR_END.max(app.layout.sidebar_header.y);
+        let body = Rect::new(area.x, top, area.w, (area.bottom() - top).max(0.0));
+        frame.surface(body, p.sidebar_bg);
+        if view == SidebarView::Search {
+            let right = if app.editor.workspace.is_some() {
+                app.panel_parts().tools[0].0.x - 4.0
+            } else {
+                app.layout.sidebar_header.right() - 8.0
+            };
+            let bar = ContextBar::new(app, frame, false);
+            draw_context_bar(app, frame, &bar, right);
+            if let Some(caret) = panel::draw_panel(app, frame) {
+                app.ime.cursor = Some(caret);
+            }
+            return;
+        }
+        if view == SidebarView::Commit {
+            draw_commit_view(app, frame);
+            return;
+        }
+        draw_project_header(app, frame);
+        draw_tree(app, frame);
+        if !app.outline_docked() {
+            outline::draw_outline(app, frame);
+        }
+    });
+}
+
+/// 绘制提交视图：标题行左边是分支按钮和同步控件，右端是工具按钮，下面是工作区的改动。
 fn draw_commit_view(app: &mut App, frame: &mut Frame<'_>) {
-    // 项目栏的右端在工具按钮之前；上下文栏自己会在右边留出 4 的间距。
-    let right = app.commit_parts().tools[0].0.x - 4.0;
-    let bar = ContextBar::new(app, frame);
-    draw_context_bar(app, frame, &bar, right);
+    // 提交视图没有项目名上下文栏：只清掉这一侧自己的项目名和分支胶囊命中，不能清掉另一侧
+    // 文件视图或搜索视图画下的命中。
+    if app.layout.sidebar_is_bottom {
+        app.hits.bottom_project = Rect::default();
+        app.hits.bottom_branch = None;
+    } else if app.layout.sidebar_is_right {
+        app.hits.right_project = Rect::default();
+        app.hits.right_branch = None;
+    } else {
+        app.hits.project = Rect::default();
+        app.hits.branch = None;
+    }
     if let Some(caret) = git::commit::draw_commit(app, frame) {
         app.ime.cursor = Some(caret);
     }
@@ -73,16 +136,16 @@ fn draw_commit_view(app: &mut App, frame: &mut Frame<'_>) {
 /// 绘制文件视图的第二行：左边是上下文栏（项目、当前分支），右端是文件树工具栏。
 fn draw_project_header(app: &mut App, frame: &mut Frame<'_>) {
     let header = app.layout.sidebar_header;
-    let bar = ContextBar::new(app, frame);
+    let bar = ContextBar::new(app, frame, true);
 
-    // 侧栏变窄时先收工具栏、后截名字：为完整的项目名留出宽度（分支不占宽度：放不下时不再绘制，
-    // 状态栏里始终显示），工具栏放不下时从右向左把按钮收进「⋯」菜单；只剩「⋯」时才截短名字，
-    // 项目名截到最小宽度（`TREE_NAME_MIN`）为止，它是切换目录的入口，必须始终可点击。
+    // 侧栏变窄时先收工具栏、后截名字和分支胶囊：为完整的项目名与胶囊留出宽度，工具栏放不下时
+    // 从右向左把按钮收进「⋯」菜单；只剩「⋯」时才截短，项目名与胶囊各自保留最小宽度（项目名是
+    // 切换目录的入口，胶囊是切换分支的入口，都必须始终可点击）。
     (app.hits.tree_tools, app.hits.tree_more) = if bar.opened {
         let only_more = header.right() - 8.0 - BUTTON_SMALL - 4.0;
-        let name_right = (bar.left + bar.project_full() + 8.0)
+        let name_right = (bar.left + bar.full_width() + 8.0)
             .min(only_more)
-            .max(bar.left + bar.name_offset() + TREE_NAME_MIN);
+            .max(bar.left + bar.min_width());
         tree_tools(header, name_right)
     } else {
         (Vec::new(), None)
@@ -113,6 +176,25 @@ pub(in crate::view) const BADGE_CENTER: f32 = 16.0;
 /// 项目名与其后未保存的标注之间的间隔（逻辑像素）。
 const UNSAVED_GAP: f32 = 6.0;
 
+/// 项目按钮与分支胶囊之间的间隔（逻辑像素）。
+const BRANCH_PILL_GAP: f32 = 4.0;
+/// 分支胶囊的高度（逻辑像素），与项目徽章相同。
+const BRANCH_PILL_H: f32 = 20.0;
+/// 分支胶囊左右的内边距（逻辑像素）。
+const BRANCH_PILL_PAD: f32 = 6.0;
+/// 分支图标的宽度（逻辑像素）。
+const BRANCH_ICON_W: f32 = 10.0;
+/// 分支图标与名称之间的间隔（逻辑像素）。
+const BRANCH_ICON_GAP: f32 = 4.0;
+/// 分支胶囊的最大宽度（逻辑像素）。
+const BRANCH_PILL_MAX: f32 = 132.0;
+/// 分支胶囊带文字时的最小宽度（逻辑像素）。
+const BRANCH_PILL_MIN: f32 = 44.0;
+/// 分支胶囊仅显示图标时的宽度（逻辑像素）：空间最窄时的最小占位。
+const BRANCH_PILL_ICON: f32 = 22.0;
+/// 项目名的最小宽度（逻辑像素）：与 `TREE_NAME_MIN` 相同，空间最窄时仍可辨认和点击。
+const PROJECT_NAME_MIN: f32 = TREE_NAME_MIN;
+
 /// 侧栏第二行左边的上下文栏：现在在哪个项目。
 ///
 /// 项目按钮三个视图（文件、搜索、提交）都一样，切换视图时不动：首字母徽章、项目名和下拉箭头，
@@ -128,11 +210,23 @@ pub(in crate::view) struct ContextBar {
     project_w: f32,
     /// 项目未保存时项目名后的淡色标注及其宽度（见 [`App::project_unsaved`]）。
     unsaved: Option<(String, f32)>,
+    /// 项目名右侧的分支胶囊；没有仓库、分支或正在淡出时为 `None`。
+    branch: Option<BranchCapsule>,
+}
+
+/// 项目名右侧的分支胶囊：分支名、量好的文字宽度和不透明度。
+struct BranchCapsule {
+    name: String,
+    text_w: f32,
+    opacity: f32,
 }
 
 impl ContextBar {
-    /// 读出当前的项目名，并量出完整显示时的文字宽度。
-    pub(in crate::view) fn new(app: &App, frame: &mut Frame<'_>) -> Self {
+    /// 读出当前的项目名和分支名，并量出完整显示时的文字宽度。
+    ///
+    /// 分支胶囊随 Git 模块和仓库状态淡入淡出（[`ModuleFx::branch`]）：消失途中用上一帧记下的
+    /// 分支名。`branch` 为 `false` 时（搜索视图）不显示分支胶囊，也不推进淡入淡出状态。
+    pub(in crate::view) fn new(app: &mut App, frame: &mut Frame<'_>, branch: bool) -> Self {
         let opened = app.editor.workspace.is_some();
         let project = app
             .project_name()
@@ -143,12 +237,48 @@ impl ContextBar {
             let width = frame.measure(Font::ui(app.fonts.ui), &tag);
             (tag, width)
         });
+        let live = (opened && branch)
+            .then(|| {
+                app.git
+                    .status
+                    .as_ref()
+                    .and_then(|s| s.head.as_ref())
+                    .map(|head| match head {
+                        winc_editor::git::Head::Branch(name) => name.clone(),
+                        winc_editor::git::Head::Detached(oid) => format!("({oid})"),
+                    })
+            })
+            .flatten();
+        let capsule = if branch {
+            if let Some(name) = &live {
+                app.motion.module_fx.branch_label = Some(name.clone());
+            }
+            let present = live.is_some();
+            let share = app.motion.module_fx.branch.share(present);
+            let opacity = app.motion.module_fx.branch.opacity(present);
+            if share > 0.0 {
+                live.or_else(|| app.motion.module_fx.branch_label.clone())
+                    .map(|name| {
+                        let text_w = frame.measure(Font::ui(app.fonts.ui_small), &name);
+                        BranchCapsule {
+                            name,
+                            text_w,
+                            opacity,
+                        }
+                    })
+            } else {
+                None
+            }
+        } else {
+            None
+        };
         ContextBar {
             project,
             opened,
             left: app.layout.sidebar_header.x + 8.0,
             project_w,
             unsaved,
+            branch: capsule,
         }
     }
 
@@ -169,19 +299,115 @@ impl ContextBar {
     pub(in crate::view) fn project_full(&self) -> f32 {
         self.name_offset() + self.project_w + self.unsaved_w() + 18.0
     }
+
+    /// 分支胶囊完整显示时的宽度（还没限宽）。
+    fn branch_full(&self) -> f32 {
+        self.branch.as_ref().map_or(0.0, |capsule| {
+            let natural = 2.0 * BRANCH_PILL_PAD + BRANCH_ICON_W + BRANCH_ICON_GAP + capsule.text_w;
+            BRANCH_PILL_GAP + natural.min(BRANCH_PILL_MAX)
+        })
+    }
+
+    /// 上下文栏完整显示时的宽度。
+    pub(in crate::view) fn full_width(&self) -> f32 {
+        self.project_full() + self.branch_full()
+    }
+
+    /// 上下文栏的最小宽度：项目名和分支胶囊都缩到各自最小占位时，仍放得下折叠箭头与胶囊。
+    pub(in crate::view) fn min_width(&self) -> f32 {
+        let project =
+            self.name_offset() + self.unsaved_w() + self.project_w.min(PROJECT_NAME_MIN) + 18.0;
+        match self.branch {
+            Some(_) => project + BRANCH_PILL_GAP + BRANCH_PILL_ICON,
+            None => project,
+        }
+    }
 }
 
-/// 在第二行左边绘制上下文栏（[`ContextBar`]），右边不超过 `right`；记下项目按钮的位置
-/// （`project_hit`）。
+/// 在第二行左边绘制上下文栏（[`ContextBar`]），右边不超过 `right`；记下项目按钮和分支胶囊的
+/// 位置（`project_hit`、`branch`）。
+///
+/// 放不下完整内容时，项目名和分支胶囊按各自需要的剩余宽度一起截短；空间再窄时分支胶囊缩成
+/// 只有图标的最小占位，项目名保留最小宽度。
 pub(super) fn draw_context_bar(app: &mut App, frame: &mut Frame<'_>, bar: &ContextBar, right: f32) {
+    let on_right = app.layout.sidebar_is_right;
+    let on_bottom = app.layout.sidebar_is_bottom;
+    if on_bottom {
+        app.hits.bottom_branch = None;
+    } else if on_right {
+        app.hits.right_branch = None;
+    } else {
+        app.hits.branch = None;
+    }
     let p = &*app.palette;
     let header = app.layout.sidebar_header;
     let clip = header.intersect(app.layout.sidebar);
+    // 悬停和按下的外观也只属于触发它的那一侧：鼠标在右侧项目名或分支胶囊上时，左侧同名的
+    // 按钮不能跟着亮起来。
+    let (mx, my) = app.mouse();
+    let host = if on_bottom {
+        Some(app.bottom_dock())
+    } else if on_right {
+        Some(app.right_dock())
+    } else {
+        None
+    };
+    let hover_here = host.is_some() && app.pointer_in_dock_sidebar(mx, my) == host;
     let room = (right - 4.0 - bar.left).max(0.0);
-    // 留 0.5 的余量：刚好放得下时，浮点运算的误差不应该让名字被截短。
-    let fits = bar.project_full() <= room + 0.5;
-    let project_w = if fits { bar.project_full() } else { room };
     let name_x = bar.left + bar.name_offset();
+
+    // 可用于项目名和分支胶囊的宽度：扣掉徽章、未保存标注、折叠箭头和两者之间的间隔。
+    let budget = (room
+        - bar.name_offset()
+        - 18.0
+        - bar.unsaved_w()
+        - if bar.branch.is_some() {
+            BRANCH_PILL_GAP
+        } else {
+            0.0
+        })
+    .max(0.0);
+    let (name_max, branch_w) = if let Some(capsule) = &bar.branch {
+        let natural = 2.0 * BRANCH_PILL_PAD + BRANCH_ICON_W + BRANCH_ICON_GAP + capsule.text_w;
+        let desired = natural.min(BRANCH_PILL_MAX);
+        let floor = desired.min(BRANCH_PILL_MIN);
+        let p_min = bar.project_w.min(PROJECT_NAME_MIN);
+        let (name_w, branch_w) = if budget >= p_min + floor {
+            let extra = budget - p_min - floor;
+            let p_need = (bar.project_w - p_min).max(0.0);
+            let b_need = (desired - floor).max(0.0);
+            let want = p_need + b_need;
+            if want <= extra + 0.5 {
+                (bar.project_w, desired)
+            } else {
+                let ratio = if want > 0.0 {
+                    (extra / want).clamp(0.0, 1.0)
+                } else {
+                    1.0
+                };
+                (p_min + p_need * ratio, floor + b_need * ratio)
+            }
+        } else if budget >= p_min + BRANCH_PILL_ICON {
+            (
+                bar.project_w.min(budget - BRANCH_PILL_ICON),
+                BRANCH_PILL_ICON,
+            )
+        } else {
+            let b = budget.min(BRANCH_PILL_ICON);
+            (((budget - b).max(0.0)).min(bar.project_w), b)
+        };
+        (name_w, Some(branch_w))
+    } else {
+        // 留 0.5 的余量：刚好放得下时，浮点运算的误差不应该让名字被截短。
+        let fits = bar.project_full() <= room + 0.5;
+        let project_w = if fits { bar.project_full() } else { room };
+        let max = if fits {
+            f32::INFINITY
+        } else {
+            (project_w - 18.0 - bar.unsaved_w() - bar.name_offset()).max(0.0)
+        };
+        (max, None)
+    };
 
     // 项目：徽章一直在；名称太长时从末尾截短，其后是下拉箭头。
     let badge_rect = Rect::new(
@@ -190,11 +416,6 @@ pub(super) fn draw_context_bar(app: &mut App, frame: &mut Frame<'_>, bar: &Conte
         20.0,
         20.0,
     );
-    let name_max = if fits {
-        f32::INFINITY
-    } else {
-        (bar.left + project_w - 18.0 - bar.unsaved_w() - name_x).max(0.0)
-    };
     let name = truncate_end(frame, &bar.project, app.fonts.ui, name_max);
     let name_end = name_x + frame.measure(Font::ui(app.fonts.ui), &name) + bar.unsaved_w();
     let hit = Rect::new(
@@ -203,13 +424,18 @@ pub(super) fn draw_context_bar(app: &mut App, frame: &mut Frame<'_>, bar: &Conte
         name_end + 18.0 - bar.left,
         BUTTON_SMALL,
     );
-    let open = app.overlays.menu_button == Some(MenuButton::Project);
+    let menu_here = if on_bottom {
+        app.overlays.project_menu_bottom
+    } else {
+        app.overlays.project_menu_right == on_right && !app.overlays.project_menu_bottom
+    };
+    let open = app.overlays.menu_button == Some(MenuButton::Project) && menu_here;
     draw_button(
         frame,
         p,
         hit,
         clip,
-        app.pointer.hover == Hover::ProjectName,
+        app.pointer.hover == Hover::ProjectName && hover_here,
         open,
     );
     if bar.opened {
@@ -222,7 +448,87 @@ pub(super) fn draw_context_bar(app: &mut App, frame: &mut Frame<'_>, bar: &Conte
     }
     let arrow = (x + 9.0, icon_center_y(app, header, app.fonts.ui));
     icons::chevron(frame, arrow, 6.5, Direction::Down, p.text_muted, clip);
-    app.hits.project = hit.intersect(clip);
+    let project_hit = hit.intersect(clip);
+    if on_bottom {
+        app.hits.bottom_project = project_hit;
+    } else if on_right {
+        app.hits.right_project = project_hit;
+    } else {
+        app.hits.project = project_hit;
+    }
+
+    // 项目名右侧的分支胶囊：只用当前配色的 token，主题切换时随调色板重绘。
+    if let (Some(capsule), Some(width)) = (&bar.branch, branch_w) {
+        let pill = Rect::new(
+            hit.right() + BRANCH_PILL_GAP,
+            header.y + (header.h - BRANCH_PILL_H) / 2.0,
+            width.max(0.0),
+            BRANCH_PILL_H,
+        );
+        if pill.w > 0.0 {
+            let busy = app.git.branch.running.is_some()
+                || app
+                    .git
+                    .status
+                    .as_ref()
+                    .is_some_and(|s| s.operation.is_some());
+            let picker_here = if on_bottom {
+                app.overlays.picker.sidebar_picker_bottom
+            } else {
+                app.overlays.picker.sidebar_picker_right == on_right
+                    && !app.overlays.picker.sidebar_picker_bottom
+            };
+            let active = (app.pointer.hover == Hover::BranchName && hover_here)
+                || (app.branch_picker_from(crate::app::GitAnchor::Sidebar) && picker_here);
+            let (fill, ink, icon_ink) = branch_capsule_colors(p, active, busy);
+            let fade = |c: Color| c.alpha(c.a * capsule.opacity);
+            let clip_pill = clip.intersect(pill);
+            if let Some(fill) = fill {
+                frame.rect_clipped(pill, BRANCH_PILL_H / 2.0, fade(fill), clip);
+            }
+            let cy = header.y + header.h / 2.0;
+            if pill.w <= BRANCH_PILL_ICON + 0.5 {
+                // 空间最窄：只留下分支图标作为最小占位，悬停时提示完整分支名。
+                icons::branch_small(
+                    frame,
+                    (pill.x + pill.w / 2.0, cy),
+                    fade(icon_ink),
+                    clip_pill,
+                );
+            } else {
+                let icon_x = pill.x + BRANCH_PILL_PAD + BRANCH_ICON_W / 2.0;
+                icons::branch_small(frame, (icon_x, cy), fade(icon_ink), clip_pill);
+                let text_x = pill.x + BRANCH_PILL_PAD + BRANCH_ICON_W + BRANCH_ICON_GAP;
+                let text_room =
+                    (pill.w - 2.0 * BRANCH_PILL_PAD - BRANCH_ICON_W - BRANCH_ICON_GAP).max(0.0);
+                let text = truncate_end(frame, &capsule.name, app.fonts.ui_small, text_room);
+                ui_text_small(frame, app, text_x, header, &text, fade(ink), clip_pill);
+            }
+            if capsule.opacity >= 1.0 {
+                if on_bottom {
+                    app.hits.bottom_branch = Some(clip_pill);
+                } else if on_right {
+                    app.hits.right_branch = Some(clip_pill);
+                } else {
+                    app.hits.branch = Some(clip_pill);
+                }
+            }
+        }
+    }
+}
+
+/// 分支胶囊用到的颜色：底色、文字色和图标色。全部取自当前主题的 `Palette`；平时没有底色，
+/// 悬停或展开选择器时铺上与项目名按钮相同的 `hover` 底色；有分支操作在跑时图标用强调色。
+fn branch_capsule_colors(p: &Palette, active: bool, busy: bool) -> (Option<Color>, Color, Color) {
+    if active {
+        (Some(p.hover), p.text, if busy { p.accent } else { p.text })
+    } else {
+        (
+            None,
+            p.text_muted,
+            if busy { p.accent } else { p.text_muted },
+        )
+    }
 }
 
 /// 绘制项目名前面的徽章：圆角方块内是 [`crate::theme::ProjectBadge::initials`]；窗口中有附加的
@@ -281,7 +587,7 @@ fn draw_badge(app: &App, frame: &mut Frame<'_>, rect: Rect, project: &str, heade
 fn draw_tree_tools(app: &App, frame: &mut Frame<'_>) {
     let p = &*app.palette;
     let header = app.layout.sidebar_header;
-    let left = app.hits.project.right() + BUTTON_GAP;
+    let left = app.project_hit().right() + BUTTON_GAP;
     let clip = Rect::new(left, header.y, (header.right() - left).max(0.0), header.h);
     let (shown, more_shown) = app.motion.tool_fold.eased();
     let (tools, more) = folding_tools(header, &shown, more_shown);
@@ -1473,15 +1779,4 @@ pub(in crate::view) fn fold_chain(
         }
     }
     lay_out(&keep)
-}
-
-/// 绘制侧栏开关按钮；侧栏展开时图标显示为展开状态。
-pub(in crate::view) fn draw_sidebar_button(app: &App, frame: &mut Frame<'_>) {
-    let p = &*app.palette;
-    let button = app.layout.sidebar_button;
-    let open = app.sidebar_open();
-
-    let hovered = app.pointer.hover == Hover::SidebarButton;
-    draw_button(frame, p, button, app.layout.window, hovered, false);
-    icons::sidebar(frame, center(button), open, p.text_muted, button);
 }

@@ -26,8 +26,6 @@ const STILL: f32 = 0.5;
 pub enum StatusKey {
     /// 当前的仓库或工作树（有多个位置时）。
     Worktree,
-    /// Git 分支名，以及领先、落后的提交数。
-    Branch,
     /// SVG 中未能绘制的特性。
     PictureMissing,
     /// 图片尺寸（像素）。

@@ -325,5 +325,18 @@ pub(super) const EDITOR: &[Field] = &[
     bool_field!("closeTabOnDoubleClick", close_tab_on_double_click),
     bool_field!("renameOnTabClick", rename_on_tab_click),
     bool_field!("newFileOnDoubleClick", new_file_on_double_click),
+    Field {
+        key: "tabCloseButtonPosition",
+        hint: Hint::String,
+        read: |config, value, name, problems| {
+            let found = (TabCloseButtonPosition::ALL.into_iter())
+                .find(|position| value.as_str() == Some(position.key()));
+            match found {
+                Some(position) => config.tab_close_button_position = Some(position),
+                None => problems.push(t!("config-tab-close-position-invalid", name = name)),
+            }
+        },
+        write: |config| Some(Json::String(config.tab_close_button_position?.key().into())),
+    },
     bool_field!("restoreWindow", restore_window),
 ];

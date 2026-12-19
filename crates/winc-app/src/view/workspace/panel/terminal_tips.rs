@@ -47,16 +47,6 @@ pub(super) fn header_tip(app: &App, hit: HeaderHit) -> Option<(Rect, String)> {
             let rect = app.terminal_hovered_hit(hit)?;
             Some((rect, label.to_owned()))
         }
-        hit @ HeaderHit::Editor => {
-            let rect = app.terminal_hovered_hit(hit)?;
-            Some((
-                rect,
-                with_key(
-                    t!("terminal-move-to-editor"),
-                    Some(Action::MoveTerminalToEditor),
-                ),
-            ))
-        }
         HeaderHit::Panel => Some((
             app.layout.terminal_return,
             with_key(
@@ -82,27 +72,6 @@ pub(super) fn header_tip(app: &App, hit: HeaderHit) -> Option<(Rect, String)> {
             let label = t!("cmd-split-terminal");
             Some((rect, with_key(label, Some(Action::SplitTerminal))))
         }
-        hit @ HeaderHit::Position => {
-            let rect = app.terminal_hovered_hit(hit)?;
-            let group = app.terminal_group_under_pointer()?;
-            // 显示辅助标签时按钮移动的是辅助标签。
-            let dock = app.terminal.group_dock(group);
-            let shown = app
-                .shown_aux_tab_in(dock)
-                .filter(|_| app.aux_tab_group(group));
-            let label = if let Some(tab) = shown {
-                if app.aux_tab_right(tab) {
-                    t!("workspace-aux-move-bottom")
-                } else {
-                    t!("workspace-aux-move-right")
-                }
-            } else if app.dock_right(app.terminal.group_dock(group)) {
-                t!("terminal-dock-bottom")
-            } else {
-                t!("terminal-dock-right")
-            };
-            Some((rect, label.to_owned()))
-        }
         hit @ HeaderHit::OutlineFold => {
             let rect = app.terminal_hovered_hit(hit)?;
             let label = if app.outline_any_expanded() {
@@ -111,6 +80,36 @@ pub(super) fn header_tip(app: &App, hit: HeaderHit) -> Option<(Rect, String)> {
                 t!("workspace-outline-tool-expand-all")
             };
             Some((rect, label.to_owned()))
+        }
+        hit @ HeaderHit::Terminal(_) => {
+            let rect = app.terminal_hovered_hit(hit)?;
+            Some((rect, t!("workspace-sidebar-terminal").to_owned()))
+        }
+        hit @ HeaderHit::Git(action) => {
+            use crate::app::git::panel::PanelHit;
+            let rect = app.terminal_hovered_hit(hit)?;
+            let label = match action {
+                PanelHit::Maximize => {
+                    if app.git.panel.full {
+                        t!("terminal-restore-panel").to_owned()
+                    } else {
+                        t!("terminal-maximize-panel").to_owned()
+                    }
+                }
+                _ => return None,
+            };
+            Some((rect, label))
+        }
+        hit @ HeaderHit::AuxTab(tab) => {
+            let rect = app.terminal_hovered_hit(hit)?;
+            let label = match (tab, app.commit_count_text()) {
+                (crate::app::AuxTab::Commit, Some(count)) => {
+                    let name = t!("workspace-tip-commit-changes", count = count);
+                    crate::layout::with_key(&name, Some(Action::ShowCommit))
+                }
+                _ => crate::view::terminal::aux_label(tab).to_owned(),
+            };
+            Some((rect, label))
         }
         hit @ HeaderHit::AuxClose(crate::app::AuxTab::Outline) => {
             let rect = app.terminal_hovered_hit(hit)?;

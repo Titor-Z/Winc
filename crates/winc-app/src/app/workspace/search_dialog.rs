@@ -180,7 +180,7 @@ pub struct SearchDialog {
     pinned_bookmarks: Option<PinnedBookmarks>,
     /// 放进面板的各种条目，每种一个标签，按放进来的先后排列。正在列出的一种的条目在上面各字段中，
     /// 它在这里的一项存着换下来的查找结果的列表；切换时互换（见 [`Listed`]）。
-    pins: Vec<(PlacesKind, Listed)>,
+    pub(crate) pins: Vec<(PlacesKind, Listed)>,
     /// 面板正在显示结果标签（而不是终端）。
     pub(crate) in_panel: bool,
     /// 本次运行中移动过的结果标签各在哪一侧（右侧为真），最近移动的在后（见
@@ -199,7 +199,7 @@ pub(crate) type ResultTab = Option<PlacesKind>;
 /// 一份列表：条目、选中项、滚动量，以及列出书签时排在最前的文档和书签的摘要（见
 /// [`SearchDialog::pinned_bookmarks`]）。
 #[derive(Default)]
-struct Listed {
+pub(crate) struct Listed {
     places: Option<Places>,
     hits: Vec<usize>,
     lens: Vec<usize>,

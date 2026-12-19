@@ -59,7 +59,6 @@ impl App {
             })
             .map(|doc| doc.id);
         let d = &mut self.search_dialog;
-        d.in_panel = false;
         d.pins.clear();
         d.sides.clear();
         d.docked = false;
@@ -100,7 +99,8 @@ impl App {
                 _ => continue,
             };
             d.docked |= tab.is_none();
-            d.sides.push((tab, right));
+            d.sides.push((tab, true));
+            let _ = right;
         }
     }
 
@@ -110,6 +110,5 @@ impl App {
             None => self.list_results(),
             Some(kind) => self.list_pinned(kind),
         }
-        self.search_dialog.in_panel = true;
     }
 }

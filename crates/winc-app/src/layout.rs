@@ -8,7 +8,6 @@ use cpui_render::{Color, Frame, Rect};
 use winc_config::ThemeChoice;
 
 use crate::app::{PICKER_PAD, PICKER_ROW, PLACES_FOOTER};
-use crate::icons;
 use crate::keymap::{self, Action, KeyCode, Mods, Os, Stroke};
 use crate::theme::*;
 
@@ -45,10 +44,35 @@ pub struct Layout {
     pub outline: Rect,
     /// 文件树上方的过滤框；关着时为空。
     pub tree_filter: Rect,
+    /// 右侧停靠栏里显示侧栏视图（文件、搜索、提交）时，该视图占的区域。顶部标签栏不含在内。
+    pub right_sidebar: Rect,
+    pub right_sidebar_header: Rect,
+    pub right_tree: Rect,
+    pub right_outline: Rect,
+    pub right_tree_filter: Rect,
+    /// 底部停靠栏里显示侧栏视图（文件、搜索、提交）时，该视图占的区域。顶部标签栏不含在内。
+    pub bottom_sidebar: Rect,
+    pub bottom_sidebar_header: Rect,
+    pub bottom_tree: Rect,
+    pub bottom_outline: Rect,
+    pub bottom_tree_filter: Rect,
+    /// 当前 `layout` 的左侧栏字段是否临时装着右侧视图区的几何（事件处理与绘制时）。
+    pub sidebar_is_right: bool,
+    /// 当前 `layout` 的左侧栏字段是否临时装着底部视图区的几何。
+    pub sidebar_is_bottom: bool,
     /// 侧栏和编辑区之间可拖动的分隔条。
     pub splitter: Rect,
-    /// 侧栏开关按钮：固定在红绿灯右侧，侧栏展开、收起时都不动。
+    /// 顶栏右端工具按钮最左边的侧栏开关：在窗口按钮左侧（没有窗口按钮时靠顶栏右端），
+    /// 侧栏展开、收起时都不动。由 `App::relayout` 放置。
     pub sidebar_button: Rect,
+    /// 顶栏右端的终端面板开关（终端模块开着时才有）；不显示时宽度为 0，由
+    /// `App::relayout` 放置。
+    pub terminal_button: Rect,
+    /// 顶栏右端另一侧终端面板的开关（该面板中有终端时才有）；不显示时宽度为 0，由
+    /// `App::relayout` 放置。
+    pub other_terminal_button: Rect,
+    /// 顶栏右端的设置按钮，由 `App::relayout` 放置。
+    pub settings_button: Rect,
     /// 编辑区卡片顶部的顶栏。
     pub top_bar: Rect,
     /// 顶栏左端的窗口按钮：跟随桌面设置放在左边时才有（见 `crate::gnome`），否则为空矩形；由
@@ -107,6 +131,10 @@ pub struct Layout {
     /// 编辑区一栏（顶栏那一行连同下面的编辑区），终端面板最大化时铺满这一栏；面板关闭时尺寸
     /// 为 0。
     pub column: Rect,
+    /// 提交视图的规范几何：视图所在位置（左侧栏、右侧或底部视图区）中提交内容实际占据的
+    /// 矩形，不含停靠栏顶部的胶囊行。不随绘制时临时换入的侧栏字段变化，由 `App::relayout`
+    /// 计算。
+    pub commit_panel: Rect,
     /// 窗口底部、侧栏和编辑区下方的 Git 面板；不显示时尺寸为 0。由 `App::relayout` 计算。
     pub git_panel: Rect,
     /// 编辑区和 Git 面板之间的间距：上下拖动调整面板的高度。
@@ -124,7 +152,7 @@ impl Layout {
     /// - `gutter_width`：行号栏的宽度。
     /// - `status_height`：窗口底部留给状态栏的高度。
     /// - `left_end`：顶栏左端的窗口按钮（红绿灯或应用绘制的窗口按钮）的右端，左端没有按钮时
-    ///   为 0。
+    ///   为 0。标签栏从它右侧开始，侧栏最窄时视图切换也在它右侧。
     #[allow(clippy::too_many_arguments)]
     pub fn compute(
         width: f32,
@@ -175,18 +203,13 @@ impl Layout {
         let main_w = (width - m - main_x).max(0.0);
         let top_bar = Rect::new(main_x, m, main_w, TOP_BAR);
 
-        // 侧栏开关固定在红绿灯右侧，侧栏展开、收起和动画期间位置不变，连续点击时无需重新定位。
-        // 侧栏收起时标签从开关右侧开始，与开关相隔 `TAB_GAP`，和标签之间的间距相同；
-        // 侧栏展开时开关右边是视图切换图标（`view_tabs`）。
-        let button_y = m + (TOP_BAR - BUTTON) / 2.0;
-        let sidebar_button = Rect::new(
-            first_button_x(icons::SIDEBAR_WIDTH, left_end),
-            button_y,
-            BUTTON,
-            BUTTON,
-        );
-        let tabs_x = (main_x + TAB_INSET).max(sidebar_button.right() + TAB_GAP);
-        // 标签栏延伸到顶栏右端：查找由快捷键打开，设置的入口位于菜单栏和命令面板中。
+        // 顶栏右端的工具按钮和窗口按钮由 `App::relayout` 放置，标签栏先延伸到顶栏右端，
+        // 那里再按右边实际占用的宽度缩短。左侧的红绿灯或窗口按钮要留出位置。
+        let tabs_x = if left_end > 0.0 {
+            (main_x + TAB_INSET).max(left_end + TAB_GAP)
+        } else {
+            main_x + TAB_INSET
+        };
         let tabs = Rect::new(
             tabs_x,
             m,
@@ -222,8 +245,23 @@ impl Layout {
             tree,
             outline: Rect::default(),
             tree_filter: Rect::default(),
+            right_sidebar: Rect::default(),
+            right_sidebar_header: Rect::default(),
+            right_tree: Rect::default(),
+            right_outline: Rect::default(),
+            right_tree_filter: Rect::default(),
+            bottom_sidebar: Rect::default(),
+            bottom_sidebar_header: Rect::default(),
+            bottom_tree: Rect::default(),
+            bottom_outline: Rect::default(),
+            bottom_tree_filter: Rect::default(),
+            sidebar_is_right: false,
+            sidebar_is_bottom: false,
             splitter,
-            sidebar_button,
+            sidebar_button: Rect::default(),
+            terminal_button: Rect::default(),
+            other_terminal_button: Rect::default(),
+            settings_button: Rect::default(),
             top_bar,
             controls: Rect::default(),
             controls_left: Rect::default(),
@@ -249,6 +287,7 @@ impl Layout {
             other_terminal: Rect::default(),
             other_terminal_divider: Rect::default(),
             column: Rect::default(),
+            commit_panel: Rect::default(),
             git_panel: Rect::default(),
             git_divider: Rect::default(),
         }

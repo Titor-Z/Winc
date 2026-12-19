@@ -679,7 +679,7 @@ impl App {
             GitShowOutput => self.show_git_output(),
             GitGenerateCommitMessage => {
                 // 生成的信息填入提交视图的信息框，提交视图未显示时先打开。
-                if !self.commit_shown() {
+                if !self.commit_visible() {
                     self.show_commit();
                 }
                 self.generate_commit_message();
@@ -1123,10 +1123,11 @@ impl App {
         if !self.panels.sidebar.visible {
             self.set_sidebar(true);
         }
-        let focus = match self.panels.sidebar.view {
+        let focus = match self.active_sidebar_view().unwrap_or(SidebarView::Files) {
             SidebarView::Files => Focus::Tree,
             SidebarView::Search => Focus::GlobalQuery,
             SidebarView::Commit => self.commit_view_focus(),
+            SidebarView::GitHistory => Focus::GitPanel,
         };
         self.set_focus(focus);
     }

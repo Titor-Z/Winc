@@ -381,7 +381,8 @@ impl App {
     /// 返回侧栏中顶栏以下的区域，搜索面板绘制在这里。
     pub(crate) fn panel_rect(&self) -> Rect {
         let s = self.layout.sidebar;
-        Rect::new(s.x, TOP_BAR_END, s.w, (s.bottom() - TOP_BAR_END).max(0.0))
+        let top = TOP_BAR_END.max(self.layout.sidebar_header.y);
+        Rect::new(s.x, top, s.w, (s.bottom() - top).max(0.0))
     }
 
     /// 返回搜索面板各部分的布局。
@@ -447,12 +448,16 @@ impl App {
 
     /// 搜索控件是否正在显示：侧栏正在显示搜索视图。
     pub(crate) fn panel_shown(&self) -> bool {
-        self.panels.sidebar.view == SidebarView::Search && self.layout.sidebar.right() > 0.0
+        self.active_sidebar_view() == Some(SidebarView::Search) && self.layout.sidebar.right() > 0.0
     }
 
     /// 把侧栏切换到视图 `view`（文件树或搜索）。
     pub(in crate::app) fn set_sidebar_view(&mut self, view: SidebarView) {
-        if self.panels.sidebar.view == view {
+        // 视图已经移到停靠栏：左侧不再切换到它。
+        if self.in_dock_view(AuxTab::from_sidebar(view)) {
+            return;
+        }
+        if self.panels.sidebar.view == view && self.left_views().contains(&view) {
             return;
         }
 
@@ -473,12 +478,20 @@ impl App {
             self.git_read_summaries();
             self.git_count_lines();
         }
+        if view == SidebarView::GitHistory {
+            self.git.panel.open = true;
+            self.git.panel.docked = true;
+        }
 
         self.request_redraw();
     }
 
     /// 把侧栏切换到文件树，并把焦点交给文件树（`⇧⌘E`）。
     pub(in crate::app) fn show_files(&mut self) {
+        if self.in_dock_view(AuxTab::Files) {
+            self.show_aux_tab(AuxTab::Files);
+            return;
+        }
         self.set_sidebar_view(SidebarView::Files);
 
         if !self.panels.sidebar.visible {
@@ -503,10 +516,15 @@ impl App {
     ///
     /// 点击侧栏的搜索按钮时不预填：只是切到这一页。
     pub(in crate::app) fn show_global_search(&mut self, replace: bool, seed: Option<String>) {
-        self.set_sidebar_view(SidebarView::Search);
+        let in_dock = self.in_dock_view(AuxTab::Search);
+        if in_dock {
+            self.show_aux_tab(AuxTab::Search);
+        } else {
+            self.set_sidebar_view(SidebarView::Search);
+        }
         self.sync_search_history_fields();
 
-        if !self.panels.sidebar.visible {
+        if !in_dock && !self.panels.sidebar.visible {
             self.set_sidebar(true);
         }
 

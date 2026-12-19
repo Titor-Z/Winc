@@ -208,13 +208,16 @@ impl App {
             MenuTarget::AuxTab(tab) => match command {
                 MenuCommand::MoveAuxTabs(right) => self.move_aux_tab(tab, right),
                 MenuCommand::MoveOutline(position) => self.set_outline_position(position),
+                MenuCommand::MoveView(_, place) => self.move_view(tab, place, None),
                 _ => {}
             },
-            MenuTarget::OutlineHeader => {
-                if let MenuCommand::MoveOutline(position) = command {
-                    self.set_outline_position(position);
+            MenuTarget::OutlineHeader => match command {
+                MenuCommand::MoveOutline(position) => self.set_outline_position(position),
+                MenuCommand::MoveView(_, place) => {
+                    self.move_view(crate::app::AuxTab::Outline, place, None)
                 }
-            }
+                _ => {}
+            },
             MenuTarget::TerminalTab(id) => {
                 let Some(index) = self.activate_terminal_menu_target(id) else {
                     return;
@@ -520,9 +523,9 @@ impl App {
                     self.set_split_preview_position(position);
                 }
             }
-            MenuTarget::OutlinePosition => {
-                if let MenuCommand::OutlinePosition(position) = command {
-                    self.set_outline_position(position);
+            MenuTarget::TabClosePosition => {
+                if let MenuCommand::TabClosePosition(position) = command {
+                    self.set_tab_close_position(position);
                 }
             }
             MenuTarget::TextWidth => {

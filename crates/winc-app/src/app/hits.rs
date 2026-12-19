@@ -115,8 +115,18 @@ pub struct Hits {
     pub(crate) search_open_folder: Option<Rect>,
     /// 冲突卡片及其按钮的位置，绘制时记录；当前文档没有冲突时为 `None`。
     pub(crate) conflict_card: Option<(Rect, Vec<(Rect, ConflictAction)>)>,
-    /// 侧栏标题行项目名的可点击区域，绘制时填入。
+    /// 左侧栏标题行项目名的可点击区域，绘制时填入。
     pub(crate) project: Rect,
+    /// 项目名右侧分支胶囊的位置；没有显示胶囊时为 `None`。
+    pub(crate) branch: Option<Rect>,
+    /// 右侧视图区标题行项目名的可点击区域；左右两侧各有自己的命中，互不覆盖。
+    pub(crate) right_project: Rect,
+    /// 右侧视图区标题行分支胶囊的位置。
+    pub(crate) right_branch: Option<Rect>,
+    /// 底部视图区标题行项目名的可点击区域。
+    pub(crate) bottom_project: Rect,
+    /// 底部视图区标题行分支胶囊的位置。
+    pub(crate) bottom_branch: Option<Rect>,
     /// 差异标签中的可点击区域（标题栏按钮、折叠的行），绘制时更新。
     pub(crate) diff: Vec<(Rect, DiffTarget)>,
     /// 状态栏右侧各可点击项的区域。
@@ -154,6 +164,8 @@ pub struct Hits {
     pub(crate) terminal: Vec<(Rect, crate::app::terminal::HeaderHit)>,
     /// 分栏时各栏标签栏上的按钮，按栏的排列顺序；正在用的一栏的同时在 `terminal` 里。
     pub(crate) terminal_groups: Vec<Vec<(Rect, crate::app::terminal::HeaderHit)>>,
+    /// 停靠视图区顶部面板栏上的胶囊和动态工具栏按钮，按 `Dock::ALL` 分开保存。
+    pub(crate) panel_bar: [Vec<(Rect, crate::app::terminal::HeaderHit)>; 2],
     /// 「未提交的更改」标签上可以点的地方，绘制时记下。
     pub(crate) combined: Vec<(Rect, crate::app::git::combined::CombinedHit)>,
     /// 卡片上可点击的控件，绘制时更新。
@@ -261,6 +273,11 @@ impl Hits {
             search_open_folder,
             conflict_card,
             project,
+            branch,
+            right_project,
+            right_branch,
+            bottom_project,
+            bottom_branch,
             diff,
             status,
             plugin_status,
@@ -279,6 +296,7 @@ impl Hits {
             merge_card,
             terminal,
             terminal_groups,
+            panel_bar,
             combined,
             changes,
             changes_card,
@@ -341,6 +359,11 @@ impl Hits {
         *search_open_folder = None;
         *conflict_card = None;
         *project = Rect::default();
+        *branch = None;
+        *right_project = Rect::default();
+        *right_branch = None;
+        *bottom_project = Rect::default();
+        *bottom_branch = None;
         diff.clear();
         status.clear();
         plugin_status.clear();
@@ -359,6 +382,9 @@ impl Hits {
         *merge_card = None;
         terminal.clear();
         terminal_groups.clear();
+        for list in panel_bar {
+            list.clear();
+        }
         combined.clear();
         changes.clear();
         *changes_card = None;

@@ -17,12 +17,19 @@ impl App {
             return None;
         }
 
-        if let Some(view) = hit(&self.sidebar_tabs(), x, y) {
+        // 右侧视图区的标签在终端标题栏上，不在栏内重复一排左侧视图的分段按钮。
+        if !self.layout.sidebar_is_right
+            && !self.layout.sidebar_is_bottom
+            && let Some(view) = hit(&self.sidebar_tabs(), x, y)
+        {
             return Some(Hover::ViewTab(view));
         }
-        // 第二行的项目和分支，三个视图都一样。
-        if self.hits.project.contains(x, y) {
+        // 第二行的项目和分支胶囊，三个视图都一样；左右两侧的命中分开记录。
+        if self.project_hit().contains(x, y) {
             return Some(Hover::ProjectName);
+        }
+        if self.branch_hit().is_some_and(|rect| rect.contains(x, y)) {
+            return Some(Hover::BranchName);
         }
 
         // 文件视图底部的大纲：按绘制时记下的位置找；分隔条由 `Target::Splitter` 处理。
@@ -33,8 +40,8 @@ impl App {
             return Some(hit(&self.hits.outline, x, y).map_or(Hover::None, Hover::Outline));
         }
 
-        // 提交视图：输入框之外按绘制时记下的位置找。
-        if self.commit_shown() && y >= self.panel_rect().y {
+        // 提交视图：输入框之外按绘制时记下的位置找。伸出侧栏的全名行按全局可见判断。
+        if (self.commit_shown() || self.in_commit_overflow(x, y)) && y >= self.panel_rect().y {
             // 分隔条由 `Target::Splitter` 处理，写全名的那一行除外（见 `on_sidebar_splitter`）。
             if self.on_sidebar_splitter(x, y) {
                 return None;
@@ -68,7 +75,11 @@ impl App {
         }
 
         if parts.results.contains(x, y) || (over_overflow && self.in_result_overflow(x, y)) {
-            let index = self.result_row_at(y)?;
+            // 结果行下方的空白仍属于搜索面板：返回 `Some(Hover::None)`，不能返回 `None` 让
+            // 命中去匹配同一坐标处被交换进来的另一侧视图区域。
+            let Some(index) = self.result_row_at(y) else {
+                return Some(Hover::None);
+            };
             let (replace, dismiss) = self.result_actions(index);
 
             return Some(if dismiss.contains(x, y) {
@@ -498,18 +509,34 @@ impl App {
             return false;
         }
 
-        // 点击切换按钮：已在该页时也把焦点交给它（文件树或搜索输入框）。
-        if let Some(view) = hit(&self.sidebar_tabs(), x, y) {
+        // 点击切换按钮：已在该页时也把焦点交给它（文件树或搜索输入框）。右侧视图区的标签
+        // 在终端标题栏上，由标题栏处理，这里不把左侧视图的标签命中挪到右侧栏。
+        if !self.layout.sidebar_is_right
+            && !self.layout.sidebar_is_bottom
+            && let Some(view) = hit(&self.sidebar_tabs(), x, y)
+        {
             match view {
                 SidebarView::Files => self.show_files(),
                 SidebarView::Search => self.show_global_search(false, None),
                 SidebarView::Commit => self.show_commit(),
+                SidebarView::GitHistory => {
+                    self.set_sidebar_view(SidebarView::GitHistory);
+                    self.git_history_opened();
+                }
             }
-
+            self.pointer.drag = Drag::AuxTab {
+                tab: crate::app::AuxTab::from_sidebar(view),
+                from: (x, y),
+                moving: false,
+            };
             return true;
         }
-        if self.hits.project.contains(x, y) {
+        if self.project_hit().contains(x, y) {
             self.open_project_menu();
+            return true;
+        }
+        if self.branch_hit().is_some_and(|rect| rect.contains(x, y)) {
+            self.open_branch_picker(crate::app::GitAnchor::Sidebar);
             return true;
         }
 
@@ -521,7 +548,7 @@ impl App {
             return true;
         }
 
-        if self.commit_shown() && y >= self.panel_rect().y {
+        if (self.commit_shown() || self.in_commit_overflow(x, y)) && y >= self.panel_rect().y {
             if self.on_sidebar_splitter(x, y) {
                 return false;
             }
@@ -535,7 +562,7 @@ impl App {
             return true;
         }
 
-        if self.panels.sidebar.view != SidebarView::Search || y < self.panel_rect().y {
+        if self.active_sidebar_view() != Some(SidebarView::Search) || y < self.panel_rect().y {
             return false;
         }
 

@@ -1,6 +1,6 @@
 //! 随 Git、终端模块开关或切换标签而出现、消失的界面元素及其动画。
 //!
-//! 涉及侧栏视图切换中的「提交」一段、状态栏右端的终端开关和设置分类栏中的「终端」一项、状态栏
+//! 涉及侧栏视图切换中的「提交」一段、顶栏右端的终端开关和设置分类栏中的「终端」一项、状态栏
 //! 左侧的分支名，以及标签栏右端「源代码 / 分栏 / 预览」三个按钮（仅可预览的文件显示）。触发
 //! 变化的来源很多（开关模块、切换目录、仓库状态读取完成、切换标签），因此
 //! [`App::track_modules`] 在每帧绘制前与上一帧比较：新出现的元素淡入并展开，消失的元素淡出并
@@ -82,14 +82,12 @@ pub struct ModuleFx {
     primed: bool,
     /// 视图切换里的「提交」一段。
     pub commit_tab: Presence,
-    /// 状态栏右端的终端开关和设置分类栏中的「终端」一项：二者都随终端模块出现、消失。
+    /// 顶栏右端的终端开关和设置分类栏中的「终端」一项：二者都随终端模块出现、消失。
     pub terminal: Presence,
-    /// 状态栏右端连接远端主机的按钮，随远程模块出现、消失。
+    /// 状态栏左端连接远端主机的按钮，随远程模块出现、消失。
     pub remote: Presence,
-    /// 状态栏右端另一侧终端面板的开关：该面板中有终端时出现。
+    /// 顶栏右端另一侧终端面板的开关：该面板中有终端时出现。
     pub other_terminal: Presence,
-    /// 状态栏右端的 Git 面板开关：Git 模块开着、有仓库且日志在 Git 面板中时出现。
-    pub git_panel: Presence,
     /// 设置分类栏中的「Git」一项，随 Git 模块出现、消失。
     pub git: Presence,
     /// 设置分类栏中的「语言服务器」一项，随语言服务器模块出现、消失。
@@ -115,7 +113,6 @@ impl ModuleFx {
             || self.terminal.moving()
             || self.remote.moving()
             || self.other_terminal.moving()
-            || self.git_panel.moving()
             || self.git.moving()
             || self.lsp.moving()
             || self.branch.moving()
@@ -135,7 +132,6 @@ impl App {
         let git = self.git_enabled();
         let lsp = self.lsp_enabled();
         let other_terminal = self.other_terminal_button();
-        let git_panel = self.git_panel_button();
         let branch = self.git.status.as_ref().is_some_and(|s| s.head.is_some());
         let preview = self.editor.active().is_some_and(|d| d.can_preview());
         let browser = self.browser_page().is_some();
@@ -145,7 +141,6 @@ impl App {
             || fx.terminal.shown != terminal
             || fx.remote.shown != remote
             || fx.other_terminal.shown != other_terminal
-            || fx.git_panel.shown != git_panel
             || fx.git.shown != git
             || fx.lsp.shown != lsp
             || fx.branch.shown != branch
@@ -164,7 +159,6 @@ impl App {
         fx.terminal.track(terminal, clock);
         fx.remote.track(remote, clock);
         fx.other_terminal.track(other_terminal, clock);
-        fx.git_panel.track(git_panel, clock);
         fx.git.track(git, clock);
         fx.lsp.track(lsp, clock);
         fx.branch.track(branch, clock);

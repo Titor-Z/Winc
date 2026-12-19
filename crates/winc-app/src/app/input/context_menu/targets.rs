@@ -141,7 +141,7 @@ impl App {
     /// 点击目录或组标题时选中其下的各个文件，返回第一个文件的路径。
     pub(super) fn commit_context_target(&mut self, x: f32, y: f32) -> Option<PathBuf> {
         if !self.panels.sidebar.visible
-            || self.panels.sidebar.view != SidebarView::Commit
+            || self.active_sidebar_view() != Some(SidebarView::Commit)
             || self.git.commit.hits_generation != self.git.generation
         {
             return None;
@@ -228,13 +228,41 @@ impl App {
         Some(id)
     }
 
-    /// 右键点在终端的标签上：它成为正在看的标签，返回它的编号。
+    /// 返回 `(x, y)` 处顶部栏上的命中：先查停靠面板顶部面板栏（视图胶囊、终端胶囊和操作按钮），
+    /// 再查终端标签栏。
+    ///
+    /// 右侧和底部视图区的胶囊与操作按钮都画在面板栏里，命中单独保存在 `panel_bar`；只查终端
+    /// 标签栏会漏掉这些位置的右键。
+    fn dock_header_hit_at(&self, x: f32, y: f32) -> Option<crate::app::terminal::HeaderHit> {
+        (self.hits.panel_bar.iter())
+            .find_map(|list| crate::layout::hit(list, x, y))
+            .or_else(|| crate::layout::hit(self.terminal_hits_at(x, y), x, y))
+    }
+
+    /// 右键点在右侧或底部停靠栏的视图胶囊上：返回对应的视图。
     pub(super) fn aux_tab_context_target(&self, x: f32, y: f32) -> Option<crate::app::AuxTab> {
         use crate::app::terminal::HeaderHit;
-        match crate::layout::hit(self.terminal_hits_at(x, y), x, y)? {
+        match self.dock_header_hit_at(x, y)? {
             HeaderHit::AuxTab(tab) | HeaderHit::AuxClose(tab) => Some(tab),
             _ => None,
         }
+    }
+
+    /// 停靠栏 `dock` 当前终端标签的编号（优先该停靠栏上次使用的一栏）。
+    fn terminal_tab_id_in_dock(&self, dock: crate::app::terminal::Dock) -> Option<u16> {
+        let at = self.terminal.last_dock_group(dock)?;
+        let tabs = self.terminal.group_tabs(at);
+        let active = if at == self.terminal.group_at {
+            self.terminal.active
+        } else {
+            self.terminal.groups.get(at)?.active
+        };
+        tabs.get(active).map(|tab| tab.id)
+    }
+
+    /// 右键点在左侧栏的视图标签（文件、搜索、提交）上。
+    pub(super) fn view_tab_context_target(&self, x: f32, y: f32) -> Option<crate::app::AuxTab> {
+        crate::layout::hit(&self.sidebar_tabs(), x, y).map(crate::app::AuxTab::from_sidebar)
     }
 
     /// 右键点在文件树下方大纲的标题行上。
@@ -250,7 +278,9 @@ impl App {
         if self.field_at(x, y) == Some(Focus::TerminalRename) {
             return None;
         }
-        let index = match crate::layout::hit(self.terminal_hits_at(x, y), x, y)? {
+        let index = match self.dock_header_hit_at(x, y)? {
+            // 终端胶囊：菜单作用于该停靠栏里正在看的终端标签。
+            HeaderHit::Terminal(dock) => return self.terminal_tab_id_in_dock(dock),
             HeaderHit::Tab(i) | HeaderHit::Close(i) => i,
             // 拆分出的终端：先换到前台，菜单作用于它。
             HeaderHit::Pane(i, at) | HeaderHit::ClosePane(i, at) => {

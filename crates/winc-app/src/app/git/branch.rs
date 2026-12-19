@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
-use winc_editor::git::{Branch, BranchDeleted, Carried, Git, Operation, Remote, Stash};
+use winc_editor::git::{Branch, BranchDeleted, Carried, Git, Operation, Stash};
 use winc_i18n::t;
 
 use super::commit::{COMMITTED_SHOWN, PushIntent};
@@ -268,47 +268,6 @@ impl Default for BranchState {
             password: None,
         }
     }
-}
-
-/// 提交视图「⋯」里的 Git 操作：进行中的合并、变基的继续、跳过和中止，储藏更改，远程仓库。
-///
-/// 拉取、推送、获取和新建分支、工作树都在分支选择器里，各条储藏在改动列表下面的储藏一组里，回滚
-/// 勾选的文件在组标题上，这里不再列出。
-pub(crate) fn branch_menu(
-    remotes: &[Remote],
-    operation: Option<Operation>,
-    busy: bool,
-) -> Vec<MenuEntry> {
-    use MenuCommand::*;
-    let mut entries = Vec::new();
-    // 合并、变基停下来等着处理冲突：最上面是继续和中止。
-    if let Some(operation) = operation {
-        entries.push(MenuEntry::Item(GitContinue, !busy));
-        // 合并只有一个提交，没有可以跳过的。
-        if operation != Operation::Merge {
-            entries.push(MenuEntry::Item(GitSkip, !busy));
-        }
-        entries.push(MenuEntry::Item(GitAbort, !busy));
-        entries.push(MenuEntry::Separator);
-    }
-    entries.push(MenuEntry::Item(GitStash, !busy));
-    entries.push(MenuEntry::Separator);
-    // 远程仓库：每个远程一个子菜单（修改地址、移除），最后是添加。
-    let mut items: Vec<MenuEntry> = (remotes.iter().enumerate())
-        .map(|(i, remote)| {
-            let ops = [RemoteOp::Edit, RemoteOp::Remove]
-                .into_iter()
-                .map(|op| MenuEntry::Item(GitRemote(op, i), !busy))
-                .collect();
-            MenuEntry::Submenu(remote.name.clone(), ops)
-        })
-        .collect();
-    if !remotes.is_empty() {
-        items.push(MenuEntry::Separator);
-    }
-    items.push(MenuEntry::Item(GitAddRemote, !busy));
-    entries.push(MenuEntry::Submenu(t!("git-remotes-menu").to_owned(), items));
-    entries
 }
 
 /// 分支选择器里第 `index` 个标签的操作菜单，和分支的菜单同样分组：签出和新建、合并到当前
