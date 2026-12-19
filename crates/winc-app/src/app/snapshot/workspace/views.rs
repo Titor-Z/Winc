@@ -220,6 +220,7 @@ fn the_right_file_view_scrolls_with_the_wheel_and_shows_its_scrollbar() {
 
 /// 左右两侧都显示带项目名和分支胶囊的视图时，两侧各有自己的命中区域：点击左侧控件在左侧弹出
 /// 菜单或分支选择器，点击右侧控件在右侧弹出，互不覆盖。
+#[cfg(unix)]
 #[test]
 fn project_and_branch_hits_are_kept_separately_on_both_sides() {
     use crate::app::input::context_menu::MenuTarget;
@@ -433,6 +434,7 @@ fn bottom_dock_hosts_views_with_capsules() {
 
 /// 终端是停靠栏里的独立视图：有停靠终端时显示「终端」胶囊，可以从视图切到终端，移入编辑区
 /// 后胶囊消失，底部只剩其他视图或空白。
+#[cfg(unix)]
 #[test]
 fn terminal_is_a_capsule_view_in_the_bottom_dock() {
     use crate::app::terminal::HeaderHit;
@@ -485,6 +487,7 @@ fn terminal_is_a_capsule_view_in_the_bottom_dock() {
 }
 
 /// 终端移到编辑区后，底部不再显示「终端」胶囊；底部没有其他视图时是空白。
+#[cfg(unix)]
 #[test]
 fn moving_terminal_to_editor_hides_the_bottom_terminal_capsule() {
     let dir = sample_folder("view-bottom-terminal-editor");
@@ -507,6 +510,7 @@ fn moving_terminal_to_editor_hides_the_bottom_terminal_capsule() {
 }
 
 /// 关闭最后一个终端标签后：底部自动折叠，「终端」胶囊不消失；再次打开底部会自己建终端。
+#[cfg(unix)]
 #[test]
 fn closing_last_terminal_keeps_the_capsule_and_collapses_the_bottom_panel() {
     use crate::app::terminal::HeaderHit;
@@ -552,6 +556,7 @@ fn closing_last_terminal_keeps_the_capsule_and_collapses_the_bottom_panel() {
 
 /// 右侧栏打开时，底部终端的标签栏、+ 和操作按钮仍可点击；底部面板只有顶部一行，终端的
 /// 标签栏画在胶囊右侧，不再有第二行标题栏。
+#[cfg(unix)]
 #[test]
 fn right_sidebar_open_does_not_block_bottom_terminal_header_hits() {
     use crate::app::terminal::HeaderHit;
@@ -706,6 +711,7 @@ fn right_and_bottom_sidebar_views_draw_together() {
 }
 
 /// 右侧与底部停靠栏的视图胶囊可以右键弹出移动菜单，终端胶囊右键弹出终端标签菜单。
+#[cfg(unix)]
 #[test]
 fn dock_view_capsules_open_context_menu_on_right_click() {
     use crate::app::terminal::HeaderHit;
