@@ -94,3 +94,16 @@
   - 修复为统一在 `panel_bar` 与终端标签命中中查找顶部栏命中：辅助视图胶囊返回对应 `AuxTab`，终端胶囊返回该停靠栏活动终端标签的菜单。
   - 补充右侧/底部搜索、大纲、Git 历史与终端胶囊的右键菜单回归测试。
 - TodoIDS: [TD0ef982c4-c0b6-4c0a-87eb-5f4f66d5f8b2]
+
+## TL20261220T045026
+
+- 时间：2026-12-20 04:50
+- 议题：为三平台 Release 构建并发布二进制安装包
+- 结论与知识点：
+  - Release 需要提供 Linux、macOS、Windows 三个平台可直接安装的二进制安装包，不能只提供 GitHub 自动生成的源码压缩包。
+  - 发布工作流已适配自有仓库 `Titor-Z/Winc`，使用公开仓库的 `GITHUB_TOKEN` 与仓库 Secret 签名更新源，不依赖上游发布环境审批。
+  - 六个目标分别构建：macOS arm64/x64 产出 `.dmg`，Linux x64/arm64 产出 `.AppImage`、`.deb`、`.rpm` 与 Arch 包，Windows x64/arm64 产出 NSIS 安装器 `.exe`、`.msi` 与便携包；同时上传更新源 appcast、远程服务二进制与 `SHA256SUMS`。
+  - macOS x64 使用 GitHub 的 arm64 `macos-26` 运行器交叉编译 `x86_64-apple-darwin`，解决 x64 运行器不可用的问题。
+  - Windows 测试编译失败原因：`snapshot/workspace/views.rs` 中依赖 `snapshot::git` 与 `snapshot::terminal` 辅助函数的测试未按 Unix 平台门控，而这两个测试模块仅在 `cfg(unix)` 启用；为相关测试补充 `#[cfg(unix)]` 后，Windows 任务编译与打包通过。
+  - 工作流完成后 Release 为草稿状态，需要手动执行发布；发布后 `v0.3.799` 包含三平台安装包、更新源、远程服务与校验文件。
+- TodoIDS: [TD52c14fb1-bdea-40b6-b13b-4ce4d1e91337]

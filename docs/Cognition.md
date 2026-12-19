@@ -72,3 +72,17 @@
 - 版本号：Rust 1.99.1
 - 认知纠正：右侧和底部停靠栏的视图胶囊、终端胶囊与操作按钮命中保存在 `hits.panel_bar`，不是终端标签栏的 `terminal_hits_at`。右键目标解析只查后者时，右侧和底部的视图胶囊无法弹出移动菜单；左侧视图标签走 `sidebar_tabs()` 路径，因此只有左侧正常。统一先查 `panel_bar` 再查终端标签命中，可覆盖辅助视图胶囊与终端胶囊/标签；终端胶囊右键映射为该停靠栏活动终端标签的菜单。
 - TaolunID：TL20261220T024737
+
+## CI 平台测试要按模块可用性门控
+
+- 技术方向：Rust，winc-app CI 与测试门控
+- 版本号：Rust 1.99.1
+- 认知纠正：`snapshot::git` 与 `snapshot::terminal` 测试模块仅在 `cfg(unix)` 下编译，但 `snapshot/workspace/views.rs` 中调用 `make_repo`、`show_terminal` 的测试未加平台门控。Linux 与 macOS 编译测试通过，Windows 在 `cargo test` 编译测试库时报函数不存在，导致发布工作流失败。跨平台项目所有依赖 Unix 专用测试模块的用例必须同步添加 `#[cfg(unix)]`，并在 CI 覆盖 Windows 目标的测试编译。
+- TaolunID：TL20261220T045026
+
+## macOS x64 在 arm64 运行器交叉编译
+
+- 技术方向：Rust，GitHub Actions macOS 发布
+- 版本号：Rust 1.99.1
+- 认知纠正：仓库的 x64 发布任务在不可用的 x64 运行器上无法执行，发布工作流改为在 `macos-26` arm64 运行器上安装 `x86_64-apple-darwin` 目标并交叉编译，再由打包脚本生成 x64 `.dmg`。发布工作流通过后生成的是草稿 Release，仍需手动发布才会对外可见。
+- TaolunID：TL20261220T045026

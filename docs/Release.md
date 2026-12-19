@@ -13,7 +13,8 @@
   - 调整状态栏：移除右下角 Git 面板开关，通知按钮移至最右端，SSH 按钮改为 `><` 远端指示符并移至最左端。
   - 删除 Git 日志与终端面板中的“移至编辑区”按钮，避免点击后当前视图胶囊消失。
   - 补充停靠视图区、Git 历史入口、状态栏及右键菜单的回归测试。
-- TodoLists: [TD6f4c89ae-b11d-4f2d-8162-4cdd88e3184f, TD167f28f2-a1f0-4691-a0fc-8e3653fc914f, TDb1cddfe4-1097-4510-bc6e-b5944552f631, TD16b0ab2d-92cf-4498-9b53-efdafc9e6d49, TDdd848d57-0d22-46fa-aacb-3f82951eab3b, TD4a67824e-0626-41d9-86fa-3ba844a4d46c, TDe3b9c761-06dd-43cb-ac19-5a9ac4ea26b4, TD0ef982c4-c0b6-4c0a-87eb-5f4f66d5f8b2]
+  - 提供 macOS、Linux、Windows 三平台二进制安装包与更新源、远程服务文件、校验文件。
+- TodoLists: [TD6f4c89ae-b11d-4f2d-8162-4cdd88e3184f, TD167f28f2-a1f0-4691-a0fc-8e3653fc914f, TDb1cddfe4-1097-4510-bc6e-b5944552f631, TD16b0ab2d-92cf-4498-9b53-efdafc9e6d49, TDdd848d57-0d22-46fa-aacb-3f82951eab3b, TD4a67824e-0626-41d9-86fa-3ba844a4d46c, TDe3b9c761-06dd-43cb-ac19-5a9ac4ea26b4, TD0ef982c4-c0b6-4c0a-87eb-5f4f66d5f8b2, TD52c14fb1-bdea-40b6-b13b-4ce4d1e91337]
 
 ## 记录模板
 
