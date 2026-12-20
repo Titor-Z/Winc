@@ -146,6 +146,19 @@ impl App {
         if self.panels.sidebar.visible {
             client.push(l.splitter);
         }
+        // 右侧停靠面板的标题行与顶栏在同一行：整条标题行按客户区处理，使视图胶囊、终端标签、
+        // 动态工具栏按钮和标题行空白都交给应用，避免 Windows 将这里当作标题栏而吞掉点击、
+        // 拖动和右键。底部面板的标题行在顶栏以下，会被下方的筛选排除。
+        for card in [l.terminal, l.other_terminal] {
+            if card.w > 0.0 && card.h > 0.0 && card.y < TOP_BAR_END {
+                client.push(cpui_render::Rect::new(
+                    card.x,
+                    card.y,
+                    card.w,
+                    crate::app::terminal::header_height(card),
+                ));
+            }
+        }
         client.retain(|r| r.w > 0.0 && r.h > 0.0 && r.y < TOP_BAR_END && r.bottom() > 0.0);
         client
     }

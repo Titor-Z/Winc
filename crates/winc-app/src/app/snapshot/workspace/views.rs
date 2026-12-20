@@ -432,6 +432,73 @@ fn bottom_dock_hosts_views_with_capsules() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// 右侧停靠栏的标题行与顶栏同一行：Windows 命中测试须把整条标题行及其中的视图胶囊、
+/// 终端标签、操作按钮都划为客户区，否则胶囊会被当作标题栏，无法点击、拖动和右键。
+#[test]
+fn right_dock_header_is_client_area_for_windows_hit_test() {
+    use crate::app::terminal::HeaderHit;
+    let dir = sample_folder("view-right-dock-caption");
+    let mut app = app_with(&dir, false);
+    paint(&mut app);
+    app.move_view(AuxTab::Search, ViewPlacement::Right, None);
+    app.relayout();
+    paint(&mut app);
+    let dock = app.right_dock();
+    let card = app.terminal_dock_card(dock);
+    assert!(
+        card.y < crate::theme::TOP_BAR_END,
+        "右侧面板标题行应在顶栏行内"
+    );
+    let header = Rect::new(
+        card.x,
+        card.y,
+        card.w,
+        crate::app::terminal::header_height(card),
+    );
+    let controls = app.caption_controls();
+    assert!(
+        controls
+            .iter()
+            .any(|r| r.contains(header.x + 1.0, header.y + 1.0)
+                && r.contains(header.right() - 1.0, header.bottom() - 1.0)),
+        "右侧面板标题行应整条划为客户区：{header:?} / {controls:?}"
+    );
+    // 胶囊中心位于客户区，Windows 命中测试返回 HTCLIENT，而不是标题栏 HTCAPTION。
+    let (capsule, _) = app
+        .dock_view_tabs(dock)
+        .into_iter()
+        .find(|(_, tab)| *tab == AuxTab::Search)
+        .expect("右侧搜索胶囊");
+    let (x, y) = (capsule.x + capsule.w / 2.0, capsule.y + capsule.h / 2.0);
+    assert!(
+        controls.iter().any(|r| r.contains(x, y)),
+        "右侧胶囊中心应落在客户区：{capsule:?} / {controls:?}"
+    );
+    let hits: Vec<_> = app
+        .hits
+        .panel_bar
+        .iter()
+        .flatten()
+        .map(|(_, hit)| *hit)
+        .collect();
+    assert!(
+        hits.contains(&HeaderHit::AuxTab(AuxTab::Search)),
+        "{hits:?}"
+    );
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::WindowsAndMessaging::HTCLIENT;
+        let zoom = app.zoom();
+        let hit = app.window_hit_test();
+        let window = app.layout.window;
+        assert_eq!(
+            hit.hit(x * zoom, y * zoom, window.w * zoom, window.h * zoom, false),
+            HTCLIENT
+        );
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// 终端是停靠栏里的独立视图：有停靠终端时显示「终端」胶囊，可以从视图切到终端，移入编辑区
 /// 后胶囊消失，底部只剩其他视图或空白。
 #[cfg(unix)]

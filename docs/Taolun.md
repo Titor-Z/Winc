@@ -107,3 +107,15 @@
   - Windows 测试编译失败原因：`snapshot/workspace/views.rs` 中依赖 `snapshot::git` 与 `snapshot::terminal` 辅助函数的测试未按 Unix 平台门控，而这两个测试模块仅在 `cfg(unix)` 启用；为相关测试补充 `#[cfg(unix)]` 后，Windows 任务编译与打包通过。
   - 工作流完成后 Release 为草稿状态，需要手动执行发布；发布后 `v0.3.799` 包含三平台安装包、更新源、远程服务与校验文件。
 - TodoIDS: [TD52c14fb1-bdea-40b6-b13b-4ce4d1e91337]
+
+## TL20261220T202657
+
+- 时间：2026-12-20 20:26
+- 议题：修复 Windows 上右侧视图区胶囊无法点击、拖动与右键
+- 结论与知识点：
+  - 右侧停靠面板卡片上沿与编辑区顶栏同一行，视图胶囊、终端标签和动态工具栏按钮都位于 `TOP_BAR_END` 以内。
+  - Windows 通过 `WM_NCHITTEST` 命中测试处理鼠标与触摸：顶栏高度内除 `App::caption_controls()` 给出的客户区矩形外，整条都返回 `HTCAPTION`，由系统按标题栏接管。
+  - `caption_controls()` 未包含右侧停靠面板的标题行或其 `hits.panel_bar` 命中，导致 Windows 将右侧胶囊当作标题栏：右键弹出系统窗口菜单而非视图移动菜单，拖动变成拖动窗口，点击事件不送达应用；macOS 由应用自身判断标题栏拖动，因此不受影响。
+  - 修复为在 `caption_controls()` 中把右侧停靠面板的整条标题行加入客户区；底部面板标题行在顶栏以下，由现有筛选排除。
+  - 补充回归测试覆盖右侧面板标题行整条划为客户区、搜索胶囊中心命中，以及 Windows 命中测试返回 `HTCLIENT`。
+- TodoIDS: [TDde7e81ee-afa3-445b-bfd5-bd2105375da1]
