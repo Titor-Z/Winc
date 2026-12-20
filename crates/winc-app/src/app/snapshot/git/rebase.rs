@@ -37,6 +37,7 @@ pub(super) fn four_commits(name: &str) -> Option<(App, PathBuf)> {
         return None;
     }
     let mut app = app_with(&dir, false);
+    app.config.git_enabled = Some(false);
     app.settings_toggle(Setting::GitModule);
     if git_unusable(&app) {
         return None;

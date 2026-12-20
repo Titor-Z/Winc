@@ -19,6 +19,7 @@ const NONCE: &str = "0123456789abcdef";
 /// 打开终端面板，屏幕内容是本地终端仿真读入 `bytes` 之后的结果（不启动辅助进程）。
 pub(super) fn show_terminal(app: &mut App, bytes: &str) -> winc_pty::Terminal {
     app.config.terminal_enabled = Some(true);
+    app.hide_aux_tab(crate::app::terminal::Dock::Primary);
     app.terminal.primary.open = true;
     app.terminal.height = terminal::DEFAULT_HEIGHT;
     app.relayout();
@@ -65,6 +66,7 @@ fn restored_remote_tabs_wait_for_the_shell_setup() {
     let dir = sample_folder("terminal-remote-setup");
     let mut app = app_with(&dir.join("short.rs"), true);
     app.config.terminal_enabled = Some(true);
+    app.hide_aux_tab(crate::app::terminal::Dock::Primary);
     app.terminal.primary.open = true;
     app.terminal.height = terminal::DEFAULT_HEIGHT;
     let log = app.attach_recording_helper(&dir);

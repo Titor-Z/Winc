@@ -155,6 +155,8 @@ pub(super) const SECTIONS: &[(&str, &[Field])] = &[
     ("terminal", TERMINAL),
     ("vim", VIM),
     ("git", GIT),
+    ("gitHistory", GIT_HISTORY),
+    ("problems", PROBLEMS),
     ("ai", AI),
     ("network", NETWORK),
     ("remote", REMOTE),
@@ -809,6 +811,10 @@ const TERMINAL: &[Field] = &[
 ];
 
 /// `git` 一节。
+const GIT_HISTORY: &[Field] = &[bool_field!("enabled", git_history_enabled)];
+
+const PROBLEMS: &[Field] = &[bool_field!("enabled", problems_enabled)];
+
 const GIT: &[Field] = &[
     bool_field!("enabled", git_enabled),
     bool_field!("confirmPush", git_confirm_push),

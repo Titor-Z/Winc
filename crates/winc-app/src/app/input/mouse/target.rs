@@ -408,6 +408,7 @@ impl App {
             Target::TerminalDivider(dock) => Hover::TerminalDivider(dock),
             Target::GitPanel(hit) => Hover::GitPanel(hit),
             Target::OutlineDivider => Hover::OutlineDivider,
+            Target::Problems(target) => Hover::Problems(target),
             Target::CommitDrawerDivider(drawer) => Hover::CommitDrawerDivider(drawer),
             Target::SplitDivider => Hover::SplitDivider,
             Target::PaneDivider(index) => Hover::PaneDivider(index),
@@ -616,6 +617,7 @@ impl App {
                     | Scrollbar::CommitHistory
                     | Scrollbar::GitPanel
                     | Scrollbar::Outline
+                    | Scrollbar::Problems
                     | Scrollbar::LogBranches
                     | Scrollbar::Tree
                     | Scrollbar::TreeHorizontal
@@ -631,6 +633,19 @@ impl App {
         // 大纲标题行的上沿跨在文件树和大纲之间，先于两者判定。
         if self.outline_divider().contains(x, y) {
             return Target::OutlineDivider;
+        }
+        // 全局问题面板：筛选框与按文件分组的诊断行，列表空白处把焦点交给面板。
+        if self.problems_shown() {
+            let content = self.dock_content_card(self.view_dock(crate::app::AuxTab::Problems));
+            if content.contains(x, y) {
+                if let Some(target) = hit(&self.hits.problems, x, y) {
+                    return Target::Problems(target);
+                }
+                if self.problems_list_rect().contains(x, y) {
+                    return Target::Problems(crate::app::ProblemsTarget::Body);
+                }
+                return Target::Blocked;
+            }
         }
         // 提交视图中工作树与储藏区域的上沿分隔线，先于标题行和相邻列表判定。
         if let Some(drawer) = self.commit_drawer_divider_at(x, y) {
@@ -999,6 +1014,15 @@ impl App {
                 return Some((Scrollbar::Outline, grab(y, thumb.y, thumb.h)));
             }
         }
+        // 全局问题面板的问题列表。
+        if self.problems_shown() {
+            let list = self.problems_list_rect();
+            if list.contains(x, y) && x >= list.right() - SCROLLBAR_HIT {
+                let content = self.problems_max_scroll() + list.h;
+                let thumb = scrollbar_thumb(list, self.panels.problems.scroll, content)?;
+                return Some((Scrollbar::Problems, grab(y, thumb.y, thumb.h)));
+            }
+        }
         // 提交视图中提交历史一组的各行。
         if self.commit_shown()
             && let Some(rows) = self.history_rows_area()
@@ -1363,6 +1387,8 @@ pub(super) enum Target {
     GitPanel(crate::app::git::panel::PanelHit),
     /// 文件视图中大纲标题行的上沿。
     OutlineDivider,
+    /// 全局问题面板中的一处。
+    Problems(crate::app::ProblemsTarget),
     /// 提交视图中工作树或储藏区域的上沿分隔线。
     CommitDrawerDivider(crate::app::git::commit::CommitDrawer),
     /// 分栏预览中间的分隔线。

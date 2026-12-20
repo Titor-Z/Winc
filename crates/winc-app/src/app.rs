@@ -105,6 +105,7 @@ pub use workspace::picker::{
     PICKER_ICON_X, PICKER_MAX_ROWS, PICKER_PAD, PICKER_ROW, PICKER_TEXT_X, PLACES_FOOTER,
     PlacesGhost,
 };
+pub(crate) use workspace::problems::ProblemsTarget;
 pub use workspace::recent::RecentChange;
 pub(crate) use workspace::recent::{Parent, Recent, parents, recent_host};
 pub use workspace::session::StartAction;
@@ -600,6 +601,10 @@ pub enum Focus {
     CommitList,
     /// 文件视图底部大纲的符号列表。
     Outline,
+    /// 全局问题面板的列表。
+    Problems,
+    /// 全局问题面板顶部的筛选输入框。
+    ProblemsFilter,
     /// 日志标签列表标题栏的筛选输入框。
     LogFilter,
     /// 日志标签左侧标题栏的分支、标签搜索输入框。
@@ -626,6 +631,7 @@ impl Focus {
                 | Focus::CommitList
                 | Focus::Outline
                 | Focus::Terminal
+                | Focus::Problems
         )
     }
 

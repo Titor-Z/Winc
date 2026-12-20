@@ -152,6 +152,8 @@ pub struct Hits {
     pub(crate) tabs: Vec<TabHit>,
     /// 绘制时记下的可点击位置。
     pub(crate) outline: Vec<(Rect, OutlineTarget)>,
+    /// 问题面板中可点击的位置：筛选框、文件分组标题与诊断行。
+    pub(crate) problems: Vec<(Rect, ProblemsTarget)>,
     /// 可点击的区域，绘制时更新。
     pub(crate) log: Vec<(Rect, crate::app::git::log::LogTarget)>,
     /// Git 面板标题行中可点击的区域（日志的标签和按钮），绘制时更新。
@@ -290,6 +292,7 @@ impl Hits {
             picker_parts,
             tabs,
             outline,
+            problems,
             log,
             git_panel,
             merge,
@@ -376,6 +379,7 @@ impl Hits {
         picker_parts.clear();
         tabs.clear();
         outline.clear();
+        problems.clear();
         log.clear();
         git_panel.clear();
         merge.clear();

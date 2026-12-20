@@ -175,8 +175,6 @@ pub enum MenuTarget {
     LatexProblems,
     /// 状态栏中的语言服务器菜单。
     Lsp(DocumentId),
-    /// 按文件分组的语言服务器问题列表。
-    LspProblems,
     /// 光标处的代码操作菜单。
     LspActions,
     /// 终端面板标签栏上的运行配置列表。

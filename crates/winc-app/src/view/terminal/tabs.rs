@@ -94,9 +94,21 @@ pub(super) fn draw_capsules(
             AuxTab::Result(None) => icons::search(frame, center(rect), 0.93, color, icon_clip),
             AuxTab::Result(Some(_)) => icons::bookmark(frame, center(rect), color, icon_clip),
             AuxTab::GitHistory => icons::history(frame, center(rect), color, icon_clip),
+            AuxTab::Problems => {
+                let (errors, _) = app.global_problem_counts();
+                let color = if errors > 0 { p.error } else { color };
+                icons::warning(frame, center(rect), color, icon_clip);
+            }
         }
         if view == AuxTab::Commit && app.commit_count_text().is_some() {
             workspace::panel::draw_change_dot(frame, p, rect, base, icon_clip);
+        }
+        if view == AuxTab::Problems {
+            let total = app.global_problem_total();
+            if total > 0 {
+                let has_error = app.global_problem_counts().0 > 0;
+                draw_problem_badge(app, frame, rect, has_error, total, clip);
+            }
         }
         hits.push((rect.intersect(area), HeaderHit::AuxTab(view)));
     }
@@ -105,6 +117,34 @@ pub(super) fn draw_capsules(
         Rect::new(right, area.y, (area.right() - right).max(0.0), area.h),
         hits,
     )
+}
+
+/// 在问题胶囊右上角绘制问题总数徽标：有错误时为红色，否则为琥珀色。
+fn draw_problem_badge(
+    app: &App,
+    frame: &mut Frame<'_>,
+    rect: Rect,
+    has_error: bool,
+    total: usize,
+    clip: Rect,
+) {
+    let p = &*app.palette;
+    let text = if total > 99 {
+        "99+".to_owned()
+    } else {
+        total.to_string()
+    };
+    let size = app.fonts.ui_small;
+    let text_w = frame.measure(Font::ui(size), &text);
+    let h = 13.0;
+    let w = (text_w + 7.0).max(13.0);
+    let x = (rect.right() - w - 1.0).round();
+    let y = rect.y - 1.0;
+    let pill = Rect::new(x, y, w, h);
+    let color = if has_error { p.error } else { p.warning };
+    frame.rect_clipped(pill, h / 2.0, color, clip);
+    let tx = x + ((w - text_w) / 2.0).max(0.0);
+    caps_label(frame, app, size, (tx, pill), &text, p.text_on_accent, clip);
 }
 
 /// 辅助标签上的名字。
@@ -117,6 +157,7 @@ pub(in crate::view) fn aux_label(tab: AuxTab) -> &'static str {
         AuxTab::Result(None) => winc_i18n::t!("workspace-search-dock-tab"),
         AuxTab::Result(Some(kind)) => kind.title(),
         AuxTab::GitHistory => winc_i18n::t!("workspace-sidebar-git-history"),
+        AuxTab::Problems => winc_i18n::t!("workspace-problems-title"),
     }
 }
 

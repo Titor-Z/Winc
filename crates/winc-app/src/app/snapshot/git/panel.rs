@@ -485,3 +485,31 @@ fn git_history_capsule_opens_context_menu_on_right_click() {
     }
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// 关闭 Git 模块会一并关闭 Git 历史并移除视图；再从设置开启 Git 历史时自动开启 Git 模块，
+/// 并立即在底部打开 Git 历史面板。
+#[test]
+fn git_history_module_toggle_auto_enables_git_and_opens_panel() {
+    let Some((mut app, root)) = git_app("git-history-module-toggle", false) else {
+        return;
+    };
+    let tab = crate::app::AuxTab::GitHistory;
+    app.config.git_log_placement = Some(winc_config::LogPlacement::Panel);
+    app.git.panel.docked = true;
+    app.git_refresh();
+    assert!(app.git_enabled());
+    assert!(app.git_history_module_enabled());
+    app.settings_toggle(Setting::GitModule);
+    assert!(!app.git_enabled());
+    assert!(!app.git_history_module_enabled());
+    assert!(!app.aux_tabs_in(app.bottom_dock()).contains(&tab));
+
+    app.settings_toggle(Setting::GitHistoryModule);
+    paint(&mut app);
+    assert!(app.git_enabled(), "开启 Git 历史应自动开启 Git 模块");
+    assert!(app.git_history_module_enabled());
+    assert_eq!(app.shown_aux_tab_in(app.bottom_dock()), Some(tab));
+    assert!(app.aux_tabs_in(app.bottom_dock()).contains(&tab));
+    assert!(!app.git.panel.docs.is_empty(), "打开 Git 历史应显示日志");
+    let _ = std::fs::remove_dir_all(root);
+}

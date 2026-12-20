@@ -85,12 +85,9 @@ impl App {
             self.update_now();
             return;
         }
-        // 服务器尚未启动时，点击重新弹出启用提示，其他状态弹出服务器菜单。
-        if item == StatusItem::Lsp
-            && let Some(id) = self.editor.active().map(|d| d.id)
-            && self.reoffer_lsp(id)
-        {
-            return;
+        // 点击语言服务器状态项直接打开全局问题面板。
+        if item == StatusItem::Lsp {
+            return self.open_problems_panel();
         }
         // 只看 Markdown 预览时，开关直接锁定或恢复预览里的编辑。
         if item == StatusItem::ReadOnly
@@ -109,10 +106,10 @@ impl App {
             (StatusItem::LineEnding, Some(id)) => MenuTarget::LineEnding(id),
             (StatusItem::Encoding, Some(id)) => MenuTarget::Encoding(id),
             (StatusItem::Language, Some(id)) => MenuTarget::Language(id),
-            (StatusItem::Lsp, Some(id)) => MenuTarget::Lsp(id),
             (StatusItem::ReadOnly, Some(id)) => MenuTarget::ReadOnly(id),
             (
-                StatusItem::Position
+                StatusItem::Lsp
+                | StatusItem::Position
                 | StatusItem::Terminal
                 | StatusItem::OtherTerminal
                 | StatusItem::Remote

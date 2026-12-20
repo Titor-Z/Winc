@@ -200,6 +200,8 @@ impl Setting {
             | Setting::LspAutoStart
             | Setting::LspInlayHints
             | Setting::GitModule
+            | Setting::GitHistoryModule
+            | Setting::ProblemsModule
             | Setting::GitConfirmPush
             | Setting::GitRememberCredentials
             | Setting::GitTrustAllRepositories

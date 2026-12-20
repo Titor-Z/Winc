@@ -731,11 +731,6 @@ impl App {
                     self.accept_lsp_action(index);
                 }
             }
-            MenuTarget::LspProblems => {
-                if let MenuCommand::LspProblem(i) = command {
-                    self.show_lsp_problem(i);
-                }
-            }
             MenuTarget::LatexProblems => match command {
                 MenuCommand::LatexProblem(i) => self.show_latex_problem(i),
                 MenuCommand::LatexRunRc => self.ask_skipped_latex_rc(),

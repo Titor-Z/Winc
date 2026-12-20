@@ -70,6 +70,7 @@ fn shoot_commit_view() {
         std::fs::write(dir.join("src/core/model/user.rs"), "pub struct User;\n").unwrap();
         std::fs::write(dir.join("src/core/model/order.rs"), "pub struct Order;\n").unwrap();
         let mut app = app_with(&dir, dark);
+        app.config.git_enabled = Some(false);
         app.settings_toggle(Setting::GitModule);
         app.run_action(Action::ShowCommit);
         app.edit_field(|f| f.insert("修复配置读取\n\n启动时配置文件不存在不再错误，改用默认值。"));

@@ -230,6 +230,7 @@ fn project_and_branch_hits_are_kept_separately_on_both_sides() {
         return;
     }
     let mut app = app_with(&dir, false);
+    app.config.git_enabled = Some(false);
     app.settings_toggle(Setting::GitModule);
     if app.git.root.is_none() {
         let _ = std::fs::remove_dir_all(&dir);
@@ -412,6 +413,9 @@ fn bottom_dock_hosts_views_with_capsules() {
     use crate::app::workspace::aux_tabs::ViewPlacement;
     let dir = sample_folder("view-bottom-capsules");
     let mut app = app_with(&dir, false);
+    // 默认问题面板会展开底部；本测试只看手动放入的底部视图胶囊。
+    app.config.problems_enabled = Some(false);
+    app.hide_problems_view();
     paint(&mut app);
     assert!(!app.terminal.dock(app.bottom_dock()).open);
     app.show_files();
@@ -559,6 +563,8 @@ fn terminal_is_a_capsule_view_in_the_bottom_dock() {
 fn moving_terminal_to_editor_hides_the_bottom_terminal_capsule() {
     let dir = sample_folder("view-bottom-terminal-editor");
     let mut app = app_with(&dir, false);
+    app.config.problems_enabled = Some(false);
+    app.hide_problems_view();
     assert!(!app.terminal.dock(app.bottom_dock()).open);
     assert!(app.terminal.tabs.is_empty(), "默认不自动创建终端");
     let _term = crate::app::snapshot::terminal::show_terminal(&mut app, "hi\r\n");
@@ -583,6 +589,8 @@ fn closing_last_terminal_keeps_the_capsule_and_collapses_the_bottom_panel() {
     use crate::app::terminal::HeaderHit;
     let dir = sample_folder("view-bottom-terminal-close");
     let mut app = app_with(&dir, false);
+    app.config.problems_enabled = Some(false);
+    app.hide_problems_view();
     let _term = crate::app::snapshot::terminal::show_terminal(&mut app, "hi\r\n");
     paint(&mut app);
     let dock = app.bottom_dock();

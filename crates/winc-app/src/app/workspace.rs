@@ -26,6 +26,7 @@ pub(super) mod outline;
 pub(crate) mod panes;
 pub(crate) mod picker;
 pub(super) mod places;
+pub(crate) mod problems;
 pub(crate) mod project;
 pub(super) mod recent;
 pub(super) mod related;
@@ -152,6 +153,8 @@ pub(crate) struct Panels {
     pub global: GlobalSearch,
     /// 文件视图底部大纲的状态。
     pub outline: OutlineState,
+    /// 全局问题面板的状态。
+    pub problems: workspace::problems::ProblemsState,
     /// 右侧视图区的状态。
     pub views: ViewDock,
 }

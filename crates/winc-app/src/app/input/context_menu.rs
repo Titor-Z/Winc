@@ -279,18 +279,10 @@ pub enum MenuCommand {
     LspLog,
     /// 文档使用多个服务器时显示其中一个的日志，参数为服务器在文档中的顺序（从 0 起）。
     LspLogOf(usize),
-    /// 列出所有运行中服务器的诊断。
-    LspProblems,
     /// 停用此项目的语言服务器：停止服务器并清除启用记录，再次打开时重新询问。
     LspRevoke,
     /// 不再为此项目显示语言服务器启动提示。
     LspSilence,
-    /// 打开问题列表中的一项。
-    LspProblem(usize),
-    /// 问题列表中的文件标题，参数为该组第一项的下标。
-    LspProblemFile(usize),
-    /// 问题列表末尾的说明：超过上限而未列出的条数。
-    LspProblemsHidden,
     /// 打开光标处的代码操作。
     LspCodeActions,
     /// 执行服务器返回的一项代码操作。

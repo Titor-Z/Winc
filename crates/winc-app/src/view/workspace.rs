@@ -6,6 +6,7 @@ pub(super) mod diagnostics;
 mod no_folder;
 pub(super) mod outline;
 pub(super) mod panel;
+pub(super) mod problems;
 pub(super) mod search_dialog;
 pub(super) mod sidebar;
 pub(super) mod start;

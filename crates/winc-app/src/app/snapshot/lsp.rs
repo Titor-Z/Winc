@@ -75,8 +75,11 @@ while IFS=' ' read -r header length && IFS= read -r blank; do
         *'"method":"textDocument/didOpen"'*)
             opened=${body#*'"uri":"'}
             opened=${opened%%'"'*}
+            if [ "$fail" = extra ]; then
+                diagnose "${opened%/*}/unopened.rs"
+            fi
             case "$body" in
-                *"$uri"*) [ "$fail" = pull ] || [ "$fail" = nosync ] || diagnose "$uri" ;;
+                *"$uri"*) [ "$fail" = pull ] || [ "$fail" = nosync ] || [ "$fail" = extra ] || diagnose "$uri" ;;
                 *) if [ "$fail" = every ]; then diagnose "$opened"; fi ;;
             esac
             send '{"jsonrpc":"2.0","method":"$/progress","params":{"token":"index","value":{"kind":"begin","title":"Indexing","percentage":45}}}'

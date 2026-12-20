@@ -8,6 +8,8 @@ pub enum Hover {
     None,
     /// 文件视图底部大纲里的一处（符号行、行首箭头、标题行及其右端的按钮）。
     Outline(OutlineTarget),
+    /// 全局问题面板里的一处（筛选框、文件分组标题或诊断行）。
+    Problems(ProblemsTarget),
     /// 编辑区右侧的缩略图。
     Minimap,
     /// 应用绘制的标题栏上的窗口按钮。

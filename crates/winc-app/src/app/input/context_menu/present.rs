@@ -1016,7 +1016,6 @@ impl App {
                 .map(|i| MenuEntry::Item(MenuCommand::ShowTab(i), true))
                 .collect(),
             MenuTarget::Lsp(id) => self.lsp_menu(*id, true),
-            MenuTarget::LspProblems => self.lsp_problem_menu(),
             MenuTarget::LspActions => self.lsp_action_menu(),
             MenuTarget::LatexProblems => {
                 let rc = [

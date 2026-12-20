@@ -274,7 +274,11 @@ impl App {
                 self.set_focus(Focus::SearchDialog);
                 self.run_field_action(SelectAll);
             }
-            SelectAll if matches!(self.focus, Focus::Outline | Focus::Settings) => {}
+            SelectAll
+                if matches!(
+                    self.focus,
+                    Focus::Outline | Focus::Problems | Focus::Settings
+                ) => {}
             SelectAll if self.markdown_focused() => self.markdown_select_all(),
             SelectAll if self.table_focused() => self.table_select_all(),
             SelectAll if self.focus == Focus::Tree => {

@@ -523,6 +523,8 @@ impl SettingsPage {
             }
             SettingsPage::Modules => vec![plain(vec![
                 S::GitModule,
+                S::GitHistoryModule,
+                S::ProblemsModule,
                 S::TerminalModule,
                 S::RemoteModule,
                 S::LspModule,
@@ -817,6 +819,8 @@ impl Setting {
             | S::CommunityRetry
             | S::CommunityPlugin(_) => SettingsPage::Plugins,
             S::GitModule
+            | S::GitHistoryModule
+            | S::ProblemsModule
             | S::TerminalModule
             | S::RemoteModule
             | S::LspModule

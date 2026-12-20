@@ -278,7 +278,8 @@ impl App {
         let selected =
             !self.terminal_in_editor() && self.terminal.group_dock(self.terminal.group_at) == dock;
         let aux_focus = self.focus_in_docked_search()
-            || (self.focus == Focus::Outline && self.outline_docked());
+            || (self.focus == Focus::Outline && self.outline_docked())
+            || (self.focus == Focus::Problems && self.problems_shown());
         if !open && self.shown_aux_tab_in(dock).is_some() && aux_focus {
             self.set_focus(Focus::Editor);
         }
@@ -374,6 +375,7 @@ impl App {
                     crate::app::AuxTab::Outline => Focus::Outline,
                     crate::app::AuxTab::Result(_) => Focus::SearchDock,
                     crate::app::AuxTab::GitHistory => Focus::GitPanel,
+                    crate::app::AuxTab::Problems => Focus::Problems,
                 });
             } else if self.has_aux_tabs_in(dock) {
                 if let Some(&tab) = self.aux_tabs_in(dock).last() {
@@ -532,6 +534,7 @@ impl App {
                 let focus = self.commit_view_focus();
                 self.set_focus(focus);
             }
+            Some(crate::app::AuxTab::Problems) => self.set_focus(Focus::Problems),
             None => self.focus_terminal_dock(dock),
         }
     }

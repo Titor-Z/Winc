@@ -52,6 +52,8 @@ pub(crate) enum AuxTab {
     Result(ResultTab),
     /// Git 历史（日志和文件历史）。
     GitHistory,
+    /// 全局问题面板。
+    Problems,
 }
 
 impl AuxTab {
@@ -62,14 +64,14 @@ impl AuxTab {
             AuxTab::Search => Some(SidebarView::Search),
             AuxTab::Commit => Some(SidebarView::Commit),
             AuxTab::GitHistory => Some(SidebarView::GitHistory),
-            AuxTab::Outline | AuxTab::Result(_) => None,
+            AuxTab::Outline | AuxTab::Result(_) | AuxTab::Problems => None,
         }
     }
 
     /// 作为侧栏内容绘制的视图；Git 历史是独立渲染的视图，不走文件树/搜索/提交的侧栏路径。
     pub(crate) fn sidebar_content_view(self) -> Option<SidebarView> {
         match self {
-            AuxTab::GitHistory => None,
+            AuxTab::GitHistory | AuxTab::Problems => None,
             _ => self.sidebar_view(),
         }
     }
@@ -169,7 +171,10 @@ impl App {
             AuxTab::Commit => self.git.root.is_some(),
             AuxTab::Outline => self.config.outline != Some(false),
             AuxTab::Result(tab) => self.result_tabs().contains(&tab),
-            AuxTab::GitHistory => self.git_enabled() && self.git.root.is_some(),
+            AuxTab::GitHistory => {
+                self.git_enabled() && self.git_history_module_enabled() && self.git.root.is_some()
+            }
+            AuxTab::Problems => self.problems_module_enabled(),
         }
     }
 
@@ -198,6 +203,18 @@ impl App {
                 views.push(tab);
             }
         }
+        // 模块开启时把 Git 历史和问题面板默认补在底部末尾，顺序为 Git 历史、问题。
+        for tab in [AuxTab::GitHistory, AuxTab::Problems] {
+            let in_sidebar = tab == AuxTab::GitHistory
+                && self.panels.sidebar.views.contains(&SidebarView::GitHistory);
+            if self.view_available(tab)
+                && !views.contains(&tab)
+                && !self.panels.views.right.contains(&tab)
+                && !in_sidebar
+            {
+                views.push(tab);
+            }
+        }
         views
     }
 
@@ -212,6 +229,7 @@ impl App {
         match tab {
             AuxTab::Outline => ViewPlacement::FilesBottom,
             AuxTab::Result(_) => ViewPlacement::Right,
+            AuxTab::Problems => ViewPlacement::Bottom,
             AuxTab::GitHistory => {
                 if self.panels.sidebar.views.contains(&SidebarView::GitHistory) {
                     ViewPlacement::Left
@@ -282,8 +300,14 @@ impl App {
     }
 
     /// 面板 `dock` 中有没有视图标签。
+    ///
+    /// 默认补在底部末尾、尚未打开过的问题视图不算：只有终端时关闭最后一个终端仍按原样折叠底部，
+    /// 用户点开问题面板后才算底部的一个显示中的视图。
     pub(crate) fn has_aux_tabs_in(&self, dock: Dock) -> bool {
-        !self.aux_tabs_in(dock).is_empty()
+        let stored = self.stored_views_in(dock);
+        self.aux_tabs_in(dock)
+            .iter()
+            .any(|tab| *tab != AuxTab::Problems || stored.contains(tab))
     }
 
     /// 大纲的标签正在显示。
@@ -292,6 +316,12 @@ impl App {
             && self.terminal.dock_visible(self.right_dock())
             || self.active_bottom_view() == Some(AuxTab::Outline)
                 && self.terminal.dock_visible(self.bottom_dock())
+    }
+
+    /// 全局问题面板正在显示。
+    pub(crate) fn problems_shown(&self) -> bool {
+        let dock = self.view_dock(AuxTab::Problems);
+        self.shown_aux_tab_in(dock) == Some(AuxTab::Problems)
     }
 
     /// 面板 `dock` 正在显示的视图；显示的是终端或空白时为 `None`。
@@ -417,6 +447,7 @@ impl App {
             AuxTab::Outline => Focus::Outline,
             AuxTab::Result(_) => Focus::SearchDock,
             AuxTab::GitHistory => Focus::GitPanel,
+            AuxTab::Problems => Focus::Problems,
         }
     }
 
@@ -458,7 +489,11 @@ impl App {
                 self.search_dialog_select(selected);
                 self.request_redraw();
             }
-            AuxTab::Files | AuxTab::Search | AuxTab::Commit | AuxTab::GitHistory => {
+            AuxTab::Files
+            | AuxTab::Search
+            | AuxTab::Commit
+            | AuxTab::GitHistory
+            | AuxTab::Problems => {
                 self.set_dock_active(dock, Some(tab));
                 if tab == AuxTab::Search {
                     self.sync_search_history_fields();
@@ -760,6 +795,71 @@ impl App {
         {
             self.set_dock_open(dock, false);
         }
+    }
+
+    /// 关闭 Git 历史模块时从窗口移除 Git 历史视图：所有停靠栏与左侧栏中的标签都去掉，
+    /// 隐藏面板；焦点在里面时回到编辑区。
+    pub(in crate::app) fn hide_git_history_view(&mut self) {
+        let tab = AuxTab::GitHistory;
+        self.git_hide_history_panel();
+        self.panels.views.right.retain(|t| *t != tab);
+        self.panels.views.bottom.retain(|t| *t != tab);
+        self.panels
+            .sidebar
+            .views
+            .retain(|view| *view != SidebarView::GitHistory);
+        let (right_dock, bottom_dock) = (self.right_dock(), self.bottom_dock());
+        let mut affected = Vec::new();
+        if self.panels.views.active == Some(tab) {
+            self.panels.views.active = None;
+            affected.push(right_dock);
+        }
+        if self.panels.views.bottom_active == Some(tab) {
+            self.panels.views.bottom_active = None;
+            affected.push(bottom_dock);
+        }
+        if self.panels.sidebar.view == SidebarView::GitHistory
+            && let Some(next) = self.left_views().last().copied()
+        {
+            self.panels.sidebar.view = next;
+        }
+        if matches!(
+            self.focus,
+            Focus::GitPanel | Focus::LogFilter | Focus::LogBranchSearch
+        ) {
+            self.set_focus(Focus::Editor);
+        }
+        for dock in affected {
+            self.after_aux_tab_closed(dock);
+        }
+        self.relayout();
+        self.request_redraw();
+    }
+
+    /// 关闭问题面板模块时从窗口移除问题视图：所有停靠栏中的标签都去掉，焦点在里面时
+    /// 回到编辑区。
+    pub(in crate::app) fn hide_problems_view(&mut self) {
+        let tab = AuxTab::Problems;
+        self.panels.views.right.retain(|t| *t != tab);
+        self.panels.views.bottom.retain(|t| *t != tab);
+        let (right_dock, bottom_dock) = (self.right_dock(), self.bottom_dock());
+        let mut affected = Vec::new();
+        if self.panels.views.active == Some(tab) {
+            self.panels.views.active = None;
+            affected.push(right_dock);
+        }
+        if self.panels.views.bottom_active == Some(tab) {
+            self.panels.views.bottom_active = None;
+            affected.push(bottom_dock);
+        }
+        if matches!(self.focus, Focus::Problems | Focus::ProblemsFilter) {
+            self.set_focus(Focus::Editor);
+        }
+        for dock in affected {
+            self.after_aux_tab_closed(dock);
+        }
+        self.relayout();
+        self.request_redraw();
     }
 
     /// 停靠栏中的视图关闭或移走了：还有别的视图就显示最后一个，否则显示终端或空白。

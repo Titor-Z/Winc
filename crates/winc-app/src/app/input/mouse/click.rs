@@ -133,6 +133,7 @@ impl App {
                 Scrollbar::Panel
                     | Scrollbar::Commit
                     | Scrollbar::Outline
+                    | Scrollbar::Problems
                     | Scrollbar::CommitHistory
                     | Scrollbar::GitPanel
                     | Scrollbar::LogBranches,
@@ -572,6 +573,7 @@ impl App {
                 bar @ (Scrollbar::Panel
                 | Scrollbar::Commit
                 | Scrollbar::Outline
+                | Scrollbar::Problems
                 | Scrollbar::CommitHistory
                 | Scrollbar::GitPanel
                 | Scrollbar::LogBranches),
@@ -581,6 +583,9 @@ impl App {
             }
             Target::Panel(_) => {
                 self.click_panel(x, y);
+            }
+            Target::Problems(target) => {
+                self.click_problems(&target, x, y);
             }
             Target::Prompt => {
                 let focus = if self.field_at(x, y) == Some(Focus::TabRename) {

@@ -458,8 +458,12 @@ pub struct Config {
     pub keymap: Option<String>,
     /// 改过的快捷键：命令名 → 按键写法的数组，空数组表示不设快捷键。
     pub shortcuts: BTreeMap<String, Vec<String>>,
-    /// 是否启用 Git 模块（文件状态、分支、变更视图），默认为否。
+    /// 是否启用 Git 模块（文件状态、分支、变更视图），默认为是。
     pub git_enabled: Option<bool>,
+    /// 是否启用 Git 历史模块（底部停靠栏中的提交日志与文件历史面板），默认为是。
+    pub git_history_enabled: Option<bool>,
+    /// 是否启用问题面板模块（底部停靠栏中的全局诊断列表），默认为是。
+    pub problems_enabled: Option<bool>,
     /// 发布、推送或同步分支前是否先确认目标远程仓库，默认为是。
     ///
     /// 提示框上勾选「不再询问」后写成 `false`，可在设置中重新打开。

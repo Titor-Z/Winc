@@ -382,6 +382,10 @@ pub enum Setting {
     TerminalOptionAsMeta,
     /// Git 模块的开关。
     GitModule,
+    /// Git 历史模块的开关（底部停靠栏的提交日志和文件历史面板）。
+    GitHistoryModule,
+    /// 问题面板模块的开关（底部停靠栏的全局问题列表）。
+    ProblemsModule,
     /// 发布、推送或同步分支前确认（`git.confirmPush`）。
     GitConfirmPush,
     /// 允许记住 HTTP(S) 密码（`git.rememberCredentials`）。

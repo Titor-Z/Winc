@@ -431,6 +431,7 @@ fn git_app_in(name: &str, long: bool, dark: bool) -> Option<(App, PathBuf)> {
 
 fn open_git_app(dir: &Path, dark: bool) -> Option<(App, PathBuf)> {
     let mut app = app_with(dir, dark);
+    app.config.git_enabled = Some(false);
     app.settings_toggle(Setting::GitModule);
     if git_unusable(&app) {
         return None;

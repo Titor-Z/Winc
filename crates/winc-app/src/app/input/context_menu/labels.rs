@@ -74,9 +74,6 @@ impl App {
                 let name = name.unwrap_or_default();
                 MenuLabel::plain(&t!("menu-compare-with-tab", name = name))
             }
-            MenuCommand::LspProblem(i) => self.lsp_problem_label(i),
-            MenuCommand::LspProblemFile(i) => self.lsp_problem_file(i),
-            MenuCommand::LspProblemsHidden => self.lsp_problems_hidden_label(),
             MenuCommand::LspApplyAction(i) => self.lsp_action_label(i),
             MenuCommand::LspActionGroup(i) => self.lsp_action_group_label(i),
             MenuCommand::LatexProblem(i) => self.latex_problem_label(i),

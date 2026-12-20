@@ -624,6 +624,8 @@ pub enum Scrollbar {
     Commit,
     /// 文件视图底部大纲符号列表的竖直滚动条。
     Outline,
+    /// 全局问题面板列表的竖直滚动条。
+    Problems,
     /// 提交视图中提交历史一组的竖直滚动条。
     CommitHistory,
     /// Git 面板中日志提交列表的竖直滚动条。

@@ -12,6 +12,7 @@ mod new_files;
 mod panes;
 pub(super) mod picker;
 mod places;
+pub(super) mod problems;
 mod project;
 pub(super) mod search;
 mod search_dialog;

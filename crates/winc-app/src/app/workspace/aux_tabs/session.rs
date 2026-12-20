@@ -18,6 +18,7 @@ fn view_key(tab: AuxTab) -> Option<&'static str> {
         }
         AuxTab::Result(Some(_)) => None,
         AuxTab::GitHistory => Some("gitHistory"),
+        AuxTab::Problems => Some("problems"),
     }
 }
 
@@ -157,6 +158,7 @@ impl App {
                 "commit" => AuxTab::Commit,
                 "outline" => AuxTab::Outline,
                 "gitHistory" => AuxTab::GitHistory,
+                "problems" => AuxTab::Problems,
                 "results" if self.search_dialog.docked => AuxTab::Result(None),
                 "bookmarks"
                     if self.search_dialog.pins.iter().any(|(kind, _)| {
@@ -181,6 +183,7 @@ impl App {
             "commit" => Some(AuxTab::Commit),
             "outline" => Some(AuxTab::Outline),
             "gitHistory" => Some(AuxTab::GitHistory),
+            "problems" => Some(AuxTab::Problems),
             "results" if self.search_dialog.docked => Some(AuxTab::Result(None)),
             "bookmarks"
                 if self.search_dialog.pins.iter().any(|(kind, _)| {
@@ -208,6 +211,20 @@ impl App {
         let Some(session) = session else {
             self.collapse_empty_docks(false);
             if self.focus_in_docked_search() && !self.docked_search_shown() {
+                self.set_focus(Focus::Editor);
+            }
+            // 默认开启问题面板：打开着目录且没有旧现场时，把问题面板放在底部并展开。
+            if self.editor.workspace.is_some() && self.problems_module_enabled() {
+                let tab = AuxTab::Problems;
+                if !self.panels.views.bottom.contains(&tab) {
+                    self.panels.views.bottom.push(tab);
+                }
+                let dock = self.bottom_dock();
+                self.set_dock_active(dock, Some(tab));
+                self.reveal_aux_panel(dock);
+                if !self.terminal.dock(dock).open {
+                    self.set_dock_open(dock, true);
+                }
                 self.set_focus(Focus::Editor);
             }
             self.relayout();

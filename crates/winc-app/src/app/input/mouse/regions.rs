@@ -633,6 +633,9 @@ impl App {
             (self.terminal.find.as_ref()).map(|f| (Focus::TerminalFind, true, &f.field));
         let tree_filter = (self.panels.tree.filter.as_ref())
             .map(|f| (Focus::TreeFilter, self.layout.tree_filter.w > 0.0, f));
+        let problems_filter = self
+            .problems_shown()
+            .then(|| (Focus::ProblemsFilter, true, &self.panels.problems.filter));
         let shown = self.panel_shown();
         let g = &self.panels.global;
         let panel = [
@@ -654,6 +657,7 @@ impl App {
             .chain(rename)
             .chain(terminal_find)
             .chain(tree_filter)
+            .chain(problems_filter)
             .chain(panel)
             .find(|(_, shown, f)| *shown && f.view.area.contains(x, y))
             .map(|(focus, ..)| focus)

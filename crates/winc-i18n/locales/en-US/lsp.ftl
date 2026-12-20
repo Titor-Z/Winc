@@ -37,9 +37,9 @@ lsp-origin-project = Using the language server from { $project }
 lsp-menu = Language Server
 lsp-log = Show Server Log
 lsp-log-name = “{ $server }” Log
-lsp-problems = Show Problems
-lsp-no-problems = No problems reported by language servers
-lsp-problem-line = Line { $line }
+    [one] { $count } more problem not listed
+   *[other] { $count } more problems not listed
+}
 lsp-problems-hidden = { $count ->
     [one] { $count } more problem not listed
    *[other] { $count } more problems not listed

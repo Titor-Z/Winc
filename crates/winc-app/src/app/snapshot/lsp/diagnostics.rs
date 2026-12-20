@@ -160,3 +160,38 @@ fn file_lists_report_diagnostic_counts_severities_and_updates() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 服务器为未在窗口中打开的文件发布诊断：全局问题快照把它们列出并计入状态栏总数。
+#[test]
+fn global_problems_include_cached_diagnostics_for_unopened_files() {
+    let (mut app, dir, _trace) = start_mode("lsp-problems-unopened", "extra");
+    let unopened = dir.join("unopened.rs");
+    std::fs::write(&unopened, "fn u() {}\n").unwrap();
+    let unopened = winc_config::files::canonicalize(&unopened).unwrap();
+    wait_for(&mut app, |app| app.problems_snapshot().total == 2);
+    let snapshot = app.problems_snapshot();
+    let group = snapshot
+        .groups
+        .iter()
+        .find(|group| group.path == unopened)
+        .expect("未打开文件的缓存诊断应出现在全局问题中");
+    assert_eq!(group.items.len(), 2);
+    assert_eq!((snapshot.errors, snapshot.warnings), (1, 1));
+    assert_eq!(app.global_problem_counts(), (1, 1));
+    // 另一窗口或文件树没有打开该文件，点击诊断行会在编辑器里打开它。
+    app.open_problems_panel();
+    paint(&mut app);
+    let rect = app
+        .hits
+        .problems
+        .iter()
+        .find(|(_, target)| matches!(target, crate::app::ProblemsTarget::Item(0, 1)))
+        .map(|(rect, _)| *rect)
+        .expect("未打开文件的诊断行");
+    crate::app::snapshot::click(&mut app, (rect.x + 80.0, rect.y + rect.h / 2.0));
+    paint(&mut app);
+    let doc = app.editor.active().expect("点击后应打开文件");
+    assert_eq!(doc.path.as_deref(), Some(unopened.as_path()));
+    assert_eq!(doc.text().line_of(doc.selection.head), 1);
+    finish_server_fixture(app, dir);
+}

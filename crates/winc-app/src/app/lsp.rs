@@ -20,6 +20,7 @@ mod manifest;
 mod navigation;
 mod policy;
 mod probe;
+mod problems;
 mod prompt;
 mod pull;
 mod rename;
@@ -30,6 +31,7 @@ mod signature;
 mod symbols;
 pub(crate) mod tip;
 mod tree_marks;
+pub(crate) use problems::{GlobalProblems, ProblemItem, problem_source_label};
 pub(crate) use tree_marks::DiagSummary;
 mod vue;
 mod workspace;
@@ -265,10 +267,6 @@ pub(crate) struct Manager {
     active: Option<DocumentId>,
     /// 正在改选服务器的文档。仅由一个窗口的一次查找报告失败。
     fell_back: HashMap<DocumentId, Option<u64>>,
-    /// 打开问题菜单时固定的条目。
-    problems: Vec<commands::Problem>,
-    /// 超过菜单上限而未列出的诊断条数。
-    problems_hidden: usize,
     /// 设置页中各语言服务器命令的检查结果。
     checks: settings::ServerChecks,
     /// 鼠标或光标处的语言说明。
@@ -306,6 +304,8 @@ pub(crate) struct Manager {
     diagnostics_revision: u64,
     /// 文件树中按路径汇总的 LSP 诊断缓存。
     tree_marks: tree_marks::TreeMarks,
+    /// 全局问题快照的惰性缓存。
+    problems_cache: std::cell::RefCell<problems::ProblemsCache>,
 }
 
 impl Manager {

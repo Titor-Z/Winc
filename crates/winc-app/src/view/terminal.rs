@@ -257,6 +257,12 @@ fn draw_panel(app: &mut App, frame: &mut Frame<'_>) {
             workspace::outline::draw_outline(app, frame);
         });
     }
+    if app.problems_shown() {
+        let dock = app.view_dock(crate::app::AuxTab::Problems);
+        frame.with_opacity(dock_fade(app, dock), |frame| {
+            workspace::problems::draw_problems(app, frame);
+        });
+    }
     // 分栏之间的分隔线，悬停或拖动时加深。
     let active = app.active_terminal_group_split();
     for (i, line) in app.terminal_group_dividers().into_iter().enumerate() {

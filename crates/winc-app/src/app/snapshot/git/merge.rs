@@ -56,6 +56,7 @@ fn files_with_conflict_markers_are_not_committed() {
         return;
     }
     let mut app = app_with(&dir.join("src/main.rs"), false);
+    app.config.git_enabled = Some(false);
     app.settings_toggle(Setting::GitModule);
     if git_unusable(&app) {
         return;
@@ -112,6 +113,7 @@ fn rolling_back_a_conflict_in_the_staging_view_restores_head() {
         return;
     }
     let mut app = app_with(&dir.join("src/main.rs"), false);
+    app.config.git_enabled = Some(false);
     app.settings_toggle(Setting::GitModule);
     if git_unusable(&app) {
         return;
@@ -150,6 +152,7 @@ fn shoot_merge_conflict() {
             return;
         }
         let mut app = app_with(&dir.join("src/main.rs"), dark);
+        app.config.git_enabled = Some(false);
         app.settings_toggle(Setting::GitModule);
         app.run_action(Action::NextDifference);
         shoot(&mut app, if dark { "merge-dark" } else { "merge-light" });
@@ -220,6 +223,7 @@ fn three_way_app_with(name: &str, base: &str, side: &str, main: &str) -> Option<
     }
     let file = dir.join("merged.txt");
     let mut app = app_with(&dir, false);
+    app.config.git_enabled = Some(false);
     app.settings_toggle(Setting::GitModule);
     if git_unusable(&app) {
         return None;
@@ -324,6 +328,7 @@ fn merge_review_app(name: &str, dark: bool) -> Option<(App, PathBuf)> {
     git(&["commit", "-q", "--no-edit"]);
 
     let mut app = app_with(&dir, dark);
+    app.config.git_enabled = Some(false);
     app.settings_toggle(Setting::GitModule);
     if git_unusable(&app) {
         return None;

@@ -65,6 +65,7 @@ fn shoot_git_diff() {
             return;
         }
         let mut app = app_with(&dir.join("src/main.rs"), dark);
+        app.config.git_enabled = Some(false);
         app.settings_toggle(Setting::GitModule);
         // 在开头再添加两行且不保存：三种改动（新增、修改、删除）都有。
         app.run(winc_editor::Command::Insert(

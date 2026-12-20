@@ -595,9 +595,14 @@ impl GitState {
 }
 
 impl App {
-    /// Git 模块是否已开启。
+    /// Git 模块是否已开启，默认为是。
     pub(crate) fn git_enabled(&self) -> bool {
-        self.config.git_enabled.unwrap_or(false)
+        self.config.git_enabled.unwrap_or(true)
+    }
+
+    /// Git 历史模块是否已开启，默认为是。
+    pub(crate) fn git_history_module_enabled(&self) -> bool {
+        self.config.git_history_enabled.unwrap_or(true)
     }
 
     /// 处理目录监视报告的变化 `changes`：`rescan` 或 `git` 为真时刷新状态和分支，否则仅当

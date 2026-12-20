@@ -10,6 +10,7 @@ fn diff_right_side_edits_the_file_and_takes_hunks_from_the_left() {
     }
     let file = winc_editor::canonical_path(&dir.join("src/main.rs"));
     let mut app = app_with(&dir, false);
+    app.config.git_enabled = Some(false);
     app.settings_toggle(Setting::GitModule);
     if git_unusable(&app) {
         return;

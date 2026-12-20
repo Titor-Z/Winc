@@ -89,6 +89,8 @@ impl App {
             Setting::AiVerifyCertificate => self.config.ai_verify_certificate != Some(false),
             Setting::SystemTitleBar => self.config.ui_native_title_bar == Some(true),
             Setting::GitModule => self.git_enabled(),
+            Setting::GitHistoryModule => self.git_history_module_enabled(),
+            Setting::ProblemsModule => self.problems_module_enabled(),
             Setting::GitConfirmPush => self.config.git_confirm_push != Some(false),
             Setting::GitRememberCredentials => self.config.git_remember_credentials != Some(false),
             Setting::GitTrustAllRepositories => {
@@ -265,6 +267,8 @@ impl App {
             Setting::AiVerifyCertificate => self.config.ai_verify_certificate = Some(on),
             Setting::SystemTitleBar => self.config.ui_native_title_bar = Some(on),
             Setting::GitModule => self.config.git_enabled = Some(on),
+            Setting::GitHistoryModule => self.config.git_history_enabled = Some(on),
+            Setting::ProblemsModule => self.config.problems_enabled = Some(on),
             Setting::GitConfirmPush => self.config.git_confirm_push = Some(on),
             Setting::GitRememberCredentials => {
                 self.config.git_remember_credentials = Some(on);
@@ -401,7 +405,31 @@ impl App {
             self.preview.markdown.forget_images();
         }
         if setting == Setting::GitModule {
+            if !on {
+                // 关闭 Git 时 Git 历史也不可用：模块列表中的开关同步关闭并移除视图。
+                self.config.git_history_enabled = Some(false);
+                self.hide_git_history_view();
+            }
             self.git_folder_changed();
+        }
+        if setting == Setting::GitHistoryModule {
+            if on {
+                // Git 历史依赖 Git：开启时自动把 Git 模块一起打开。
+                if !self.git_enabled() {
+                    self.config.git_enabled = Some(true);
+                    self.git_folder_changed();
+                }
+                self.show_aux_tab(AuxTab::GitHistory);
+            } else {
+                self.hide_git_history_view();
+            }
+        }
+        if setting == Setting::ProblemsModule {
+            if on {
+                self.show_aux_tab(AuxTab::Problems);
+            } else {
+                self.hide_problems_view();
+            }
         }
         if setting == Setting::GitTrustAllRepositories {
             self.git_trust_all_changed();

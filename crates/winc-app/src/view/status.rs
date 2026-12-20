@@ -612,7 +612,7 @@ pub(super) fn draw_status(app: &mut App, frame: &mut Frame<'_>) {
         ];
     }
     if let Some(label) = app.lsp_status() {
-        let label = lsp_label(label, app.lsp_counts());
+        let label = lsp_label(label, Some(app.global_problem_counts()));
         items.push((StatusKey::Lsp, label, Some(StatusItem::Lsp)));
     }
     draw_group(

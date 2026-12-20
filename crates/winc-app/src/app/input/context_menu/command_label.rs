@@ -105,14 +105,9 @@ pub(super) fn command_label(command: MenuCommand) -> &'static str {
         MenuCommand::LspRestart => t!("cmd-lsp-restart"),
         MenuCommand::LspLog => t!("lsp-log"),
         MenuCommand::LspLogOf(_) => "",
-        MenuCommand::LspProblems => t!("lsp-problems"),
         MenuCommand::LspRevoke => t!("lsp-revoke"),
         MenuCommand::LspSilence => t!("lsp-silence"),
-        MenuCommand::LspProblem(_)
-        | MenuCommand::LspProblemFile(_)
-        | MenuCommand::LspProblemsHidden
-        | MenuCommand::LspApplyAction(_)
-        | MenuCommand::LspActionGroup(_) => "",
+        MenuCommand::LspApplyAction(_) | MenuCommand::LspActionGroup(_) => "",
         MenuCommand::LspCodeActions => t!("cmd-lsp-code-actions"),
         MenuCommand::LspRename => t!("cmd-lsp-rename"),
         MenuCommand::LatexRunRc => t!("latex-rc-run"),

@@ -1,38 +1,8 @@
 //! 语言服务器的状态文案、菜单和按文件分组的问题列表。
 
-use winc_core::Lines;
-use winc_lsp::{Position, PositionEncoding, Severity};
-
-use crate::app::input::context_menu::{MenuButton, MenuCommand, MenuEntry, MenuLabel, MenuTarget};
-use crate::app::status::breadcrumb::MENU_TITLE_INSET;
+use crate::app::input::context_menu::{MenuCommand, MenuEntry, MenuLabel};
 
 use super::*;
-
-/// 问题菜单最多列出的诊断数（条，200）。
-///
-/// 菜单每帧为各项生成标签。两行的问题项高 40 逻辑像素，1600 逻辑像素高的窗口约可同时显示
-/// 40 项；上限取其 5 倍，滚动浏览仍然足够，同时使每帧的开销有界。
-const MENU_PROBLEMS: usize = 200;
-
-/// 打开问题菜单时保存的一条诊断位置。
-pub(super) struct Problem {
-    /// 提供未打开文件诊断的服务器。
-    source: Option<LspSource>,
-    /// 文件路径。
-    path: PathBuf,
-    /// 协议位置。
-    position: Position,
-    /// 当前文档中的字符偏移，文档未打开时为空。
-    offset: Option<usize>,
-    /// 字符偏移所对应的文档版本。
-    revision: Option<u64>,
-    /// 服务器协商的位置编码。
-    encoding: PositionEncoding,
-    /// 诊断说明。
-    message: String,
-    /// 诊断级别；条数超过上限时先舍去级别低的。
-    severity: Option<Severity>,
-}
 
 impl App {
     /// 语言服务器模块开启，并且有适用于该语言的内置命令或配置覆盖。
@@ -68,14 +38,6 @@ impl App {
             }
             state => state_text(&state),
         })
-    }
-
-    /// 服务器就绪时返回当前文档的错误和警告条数，其他状态为 `None`。
-    pub(crate) fn lsp_counts(&self) -> Option<(usize, usize)> {
-        match self.lsp_state()?.0 {
-            LspState::Ready(_, counts) => Some(counts),
-            _ => None,
-        }
     }
 
     /// 返回状态项的悬停提示：状态栏省略的原因、进度标题、诊断条数和失败原因。文档使用多个
@@ -268,10 +230,7 @@ impl App {
                     logged.first() == Some(&true),
                 )),
             }
-            entries.extend([
-                MenuEntry::Item(MenuCommand::LspProblems, self.lsp_running()),
-                MenuEntry::Separator,
-            ]);
+            entries.push(MenuEntry::Separator);
             // 已启用的项目不会再询问：此时提供停用，未启用时提供不再询问。
             if running || self.lsp_approved(id) {
                 entries.push(MenuEntry::Item(MenuCommand::LspRevoke, true));
@@ -312,7 +271,6 @@ impl App {
                     self.show_lsp_log(key);
                 }
             }
-            MenuCommand::LspProblems => self.open_lsp_problems(),
             MenuCommand::LspRevoke => self.revoke_lsp(id),
             MenuCommand::LspSilence => {
                 let own = self.lsp.own_keys(id).next().cloned();
@@ -324,6 +282,12 @@ impl App {
             _ => return false,
         }
         true
+    }
+
+    /// 关闭依据服务器诊断打开的诊断说明；服务器停止或退出后诊断不再有效。
+    pub(super) fn close_lsp_problems(&mut self) {
+        self.dismiss_hover_card();
+        self.forget_diagnostic_hint();
     }
 
     /// 启动查找到的服务器。导航目标手动启动时只使用本项目的命令。
@@ -379,237 +343,6 @@ impl App {
             .show_output(&t!("lsp-log-name", server = key.name()), text.trim());
         self.relayout();
         self.request_redraw();
-    }
-
-    /// 固定诊断条目并打开问题菜单，菜单结构和行样式与编译问题一致。
-    ///
-    /// 列出本窗口使用的服务器报告的问题：本窗口关联的文档按当前文本定位，未在任何窗口中打开的
-    /// 文件按缓存的诊断列出；其他窗口关联的文件不列出。
-    fn open_lsp_problems(&mut self) {
-        let mut problems = Vec::new();
-        let mut listed = std::collections::HashSet::new();
-        let hub = self.lsp_hub();
-        let hub = hub.borrow();
-        let owner = self.lsp_owner();
-        for (key, server) in hub.servers() {
-            let Some(caps) = &server.caps else { continue };
-            if server.stopping || !hub.uses(key, owner) {
-                continue;
-            }
-            let documents = self.lsp.sessions.get(key).map(|s| &s.documents);
-            let source = hub.running_key(key).map(LspSource);
-            for diagnostics in server.diagnostics.values() {
-                // 其他窗口打开的文件按该窗口中的文本定位，由该窗口列出。
-                if hub
-                    .owner(key, &diagnostics.uri)
-                    .is_some_and(|(o, _)| o != owner)
-                {
-                    continue;
-                }
-                // 已打开的文档按发送时的 URI 对应，不比较还原出的路径：路径的写法（符号链接、
-                // Windows 的 `\\?\` 前缀）可能与文档记录的不同。
-                let open = (documents.into_iter().flatten())
-                    .find(|(_, sent)| sent.uri == diagnostics.uri)
-                    .and_then(|(&id, _)| self.editor.document(id))
-                    .filter(|doc| doc.lsp_attached());
-                if let Some((doc, path)) = open.and_then(|doc| Some((doc, doc.path.clone()?))) {
-                    // 文档的诊断已合并各服务器的结果，使用多个服务器的文档只列一次。
-                    if !listed.insert(doc.id) {
-                        continue;
-                    }
-                    for (range, item) in doc.lsp_diagnostics(0..usize::MAX) {
-                        problems.push(Problem {
-                            source: None,
-                            path: path.clone(),
-                            position: doc
-                                .text()
-                                .rope()
-                                .and_then(|text| caps.encoding.position(text, range.start))
-                                .unwrap_or(item.range.start),
-                            offset: Some(range.start),
-                            revision: Some(doc.revision),
-                            encoding: caps.encoding,
-                            message: item.message.clone(),
-                            severity: item.severity,
-                        });
-                    }
-                } else {
-                    let Some(path) = winc_editor::shell::lsp_path(&key.root, &diagnostics.uri)
-                    else {
-                        continue;
-                    };
-                    for item in &diagnostics.items {
-                        problems.push(Problem {
-                            source: source.clone(),
-                            path: path.clone(),
-                            position: item.range.start,
-                            offset: None,
-                            revision: None,
-                            encoding: caps.encoding,
-                            message: item.message.clone(),
-                            severity: item.severity,
-                        });
-                    }
-                }
-            }
-        }
-        drop(hub);
-        let mut open_paths = std::collections::HashSet::new();
-        for doc in self.editor.documents.iter().filter(|doc| !doc.is_pending()) {
-            let Some(path) = &doc.path else { continue };
-            open_paths.insert(path.as_path());
-            for (range, item) in doc.plugin_diagnostics(0..usize::MAX) {
-                let encoding = PositionEncoding::Utf32;
-                problems.push(Problem {
-                    source: None,
-                    path: path.clone(),
-                    position: doc
-                        .text()
-                        .rope()
-                        .and_then(|text| encoding.position(text, range.start))
-                        .unwrap_or(item.range.start),
-                    offset: Some(range.start),
-                    revision: Some(doc.revision),
-                    encoding,
-                    message: item.message.clone(),
-                    severity: item.severity,
-                });
-            }
-        }
-        for (path, item) in self.plugin_problem_items() {
-            if !open_paths.contains(path) {
-                problems.push(Problem {
-                    source: None,
-                    path: path.to_path_buf(),
-                    position: item.range.start,
-                    offset: None,
-                    revision: None,
-                    encoding: PositionEncoding::Utf8,
-                    message: item.message.clone(),
-                    severity: item.severity,
-                });
-            }
-        }
-        if problems.len() > MENU_PROBLEMS {
-            problems.sort_by_key(|problem| rank(problem.severity));
-        }
-        self.lsp.problems_hidden = problems.len().saturating_sub(MENU_PROBLEMS);
-        problems.truncate(MENU_PROBLEMS);
-        problems
-            .sort_by(|a, b| (&a.path, a.offset, a.position).cmp(&(&b.path, b.offset, b.position)));
-        self.lsp.problems = problems;
-        if self.lsp.problems.is_empty() {
-            self.flash(t!("lsp-no-problems"));
-            return;
-        }
-        // 与状态栏的其他菜单相同：从状态项弹出，菜单项文字与状态项文字左对齐。
-        let item = crate::app::StatusItem::Lsp;
-        match self.hits.status.iter().find(|&&(_, i)| i == item) {
-            Some(&(rect, _)) => {
-                self.open_button_menu(
-                    MenuButton::Status(item),
-                    MenuTarget::LspProblems,
-                    (rect.x - MENU_TITLE_INSET, rect.y),
-                );
-                self.align_popup(rect.x, None);
-            }
-            None => {
-                let at = (self.layout.editor.right(), self.layout.editor.bottom());
-                self.open_context_menu(MenuTarget::LspProblems, at);
-            }
-        }
-    }
-
-    /// 关闭依据服务器诊断打开的问题菜单和诊断说明；服务器停止或退出后诊断不再有效。
-    pub(super) fn close_lsp_problems(&mut self) {
-        let problems = (self.overlays.context_menu.as_ref())
-            .is_some_and(|menu| matches!(menu.target, MenuTarget::LspProblems));
-        if problems {
-            self.dismiss_popup();
-        }
-        self.dismiss_hover_card();
-        self.forget_diagnostic_hint();
-    }
-
-    /// 在同一菜单中按文件列出诊断。每组第一行是文件名，各诊断可直接点击。
-    pub(in crate::app) fn lsp_problem_menu(&self) -> Vec<MenuEntry> {
-        let mut menu = Vec::new();
-        let mut index = 0;
-        for group in self.lsp.problems.chunk_by(|a, b| a.path == b.path) {
-            if index != 0 {
-                menu.push(MenuEntry::Separator);
-            }
-            menu.push(MenuEntry::Item(MenuCommand::LspProblemFile(index), false));
-            menu.extend(
-                (index..index + group.len())
-                    .map(|i| MenuEntry::Item(MenuCommand::LspProblem(i), true)),
-            );
-            index += group.len();
-        }
-        if self.lsp.problems_hidden > 0 {
-            menu.push(MenuEntry::Separator);
-            menu.push(MenuEntry::Item(MenuCommand::LspProblemsHidden, false));
-        }
-        menu
-    }
-
-    /// 返回问题菜单末尾说明未列出条数的文字。
-    pub(in crate::app) fn lsp_problems_hidden_label(&self) -> MenuLabel {
-        MenuLabel::plain(&t!("lsp-problems-hidden", count = self.lsp.problems_hidden))
-    }
-
-    /// 返回一组诊断所属的文件名和路径。
-    pub(in crate::app) fn lsp_problem_file(&self, i: usize) -> MenuLabel {
-        self.lsp.problems.get(i).map_or_else(
-            || MenuLabel::plain(""),
-            |problem| {
-                MenuLabel::plain(&winc_editor::display_path(
-                    &problem.path,
-                    self.editor.root(),
-                ))
-            },
-        )
-    }
-
-    /// 返回问题的说明和行号，沿用编译问题的两行标签。
-    pub(in crate::app) fn lsp_problem_label(&self, i: usize) -> MenuLabel {
-        let Some(problem) = self.lsp.problems.get(i) else {
-            return MenuLabel::plain("");
-        };
-        MenuLabel {
-            title: problem.message.clone(),
-            subtitle: Some(t!("lsp-problem-line", line = problem.position.line + 1)),
-            tooltip: None,
-        }
-    }
-
-    /// 打开问题所在的源码并定位到对应的字符。
-    pub(in crate::app) fn show_lsp_problem(&mut self, i: usize) {
-        let Some(problem) = self.lsp.problems.get(i) else {
-            return;
-        };
-        let path = problem.path.clone();
-        let (position, encoding, offset, revision) = (
-            problem.position,
-            problem.encoding,
-            problem.offset,
-            problem.revision,
-        );
-        self.open_lsp_path_then(&path, problem.source.clone(), move |app| {
-            let Some(doc) = app.editor.active() else {
-                return;
-            };
-            let Some(rope) = doc.text().rope() else {
-                return;
-            };
-            let offset = offset
-                .filter(|_| revision == Some(doc.revision))
-                .or_else(|| encoding.offset(rope, position));
-            if let Some(offset) = offset {
-                let line = rope.line_of(offset);
-                app.jump_to(line, offset - rope.line_start(line), 0);
-            }
-        });
     }
 }
 
@@ -706,14 +439,4 @@ fn state_tip(app: &App, state: &LspState<'_>) -> Option<String> {
         ),
         _ => return None,
     })
-}
-
-/// 返回诊断级别的先后：错误在前，提示在后。未标明级别的按错误处理，与协议对客户端的建议一致。
-fn rank(severity: Option<Severity>) -> u8 {
-    match severity {
-        None | Some(Severity::Error) => 0,
-        Some(Severity::Warning) => 1,
-        Some(Severity::Information) => 2,
-        Some(Severity::Hint) => 3,
-    }
 }
