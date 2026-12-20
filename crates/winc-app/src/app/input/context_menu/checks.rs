@@ -351,6 +351,7 @@ impl App {
                 winc_config::TerminalRightClick::ALL.get(i)
                     == Some(&self.config.terminal_right_click.unwrap_or_default())
             }
+            MenuCommand::OutputChannel(i) => i == self.panels.output.current,
             MenuCommand::TerminalTheme(i) => {
                 winc_config::ThemeChoice::ALL.get(i)
                     == Some(

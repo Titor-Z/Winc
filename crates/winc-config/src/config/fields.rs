@@ -157,6 +157,7 @@ pub(super) const SECTIONS: &[(&str, &[Field])] = &[
     ("git", GIT),
     ("gitHistory", GIT_HISTORY),
     ("problems", PROBLEMS),
+    ("output", OUTPUT),
     ("ai", AI),
     ("network", NETWORK),
     ("remote", REMOTE),
@@ -814,6 +815,8 @@ const TERMINAL: &[Field] = &[
 const GIT_HISTORY: &[Field] = &[bool_field!("enabled", git_history_enabled)];
 
 const PROBLEMS: &[Field] = &[bool_field!("enabled", problems_enabled)];
+
+const OUTPUT: &[Field] = &[bool_field!("enabled", output_enabled)];
 
 const GIT: &[Field] = &[
     bool_field!("enabled", git_enabled),

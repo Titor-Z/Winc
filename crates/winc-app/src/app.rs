@@ -605,6 +605,8 @@ pub enum Focus {
     Problems,
     /// 全局问题面板顶部的筛选输入框。
     ProblemsFilter,
+    /// 输出面板的日志区域。
+    Output,
     /// 日志标签列表标题栏的筛选输入框。
     LogFilter,
     /// 日志标签左侧标题栏的分支、标签搜索输入框。
@@ -632,6 +634,7 @@ impl Focus {
                 | Focus::Outline
                 | Focus::Terminal
                 | Focus::Problems
+                | Focus::Output
         )
     }
 

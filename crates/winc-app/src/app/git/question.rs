@@ -591,6 +591,39 @@ impl App {
     /// 标签没开着时不做事；不抢焦点、不切换标签，正在看的位置不动。
     pub(in crate::app) fn refresh_git_output(&mut self) {
         let title = t!("git-output-title");
+        // 输出面板的 git 频道独立记录新写入的内容：接不上时整篇换掉。
+        let (logged, logged_written) = match winc_editor::git::output_since(self.git.output_logged)
+        {
+            Some((more, written)) => (Some(more), written),
+            None => {
+                let (_, written) = winc_editor::git::output_snapshot();
+                (None, written)
+            }
+        };
+        if logged_written != self.git.output_logged {
+            if logged.is_none()
+                && let Some(channel) = self
+                    .panels
+                    .output
+                    .channels
+                    .iter_mut()
+                    .find(|c| c.id == "git")
+            {
+                channel.lines.clear();
+            }
+            let full;
+            let lines = match &logged {
+                Some(more) => more.as_str(),
+                None => {
+                    full = winc_editor::git::output_snapshot().0;
+                    full.as_str()
+                }
+            };
+            for line in lines.lines() {
+                self.output_plain("git", line);
+            }
+            self.git.output_logged = logged_written;
+        }
         // 标签里是「暂无输出」的说明，或者接不上（最早的内容已被丢弃）：整篇换掉。
         let (more, text, written) = match winc_editor::git::output_since(self.git.output_shown) {
             Some((more, written)) => (Some(more), String::new(), written),

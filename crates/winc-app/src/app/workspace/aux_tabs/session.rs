@@ -19,6 +19,7 @@ fn view_key(tab: AuxTab) -> Option<&'static str> {
         AuxTab::Result(Some(_)) => None,
         AuxTab::GitHistory => Some("gitHistory"),
         AuxTab::Problems => Some("problems"),
+        AuxTab::Output => Some("output"),
     }
 }
 
@@ -32,15 +33,6 @@ fn sidebar_view_key(view: SidebarView) -> &'static str {
 }
 
 impl App {
-    /// 右侧（`right` 为真）或下方的停靠面板。
-    pub(crate) fn side_dock(&self, right: bool) -> Dock {
-        if right {
-            self.right_dock()
-        } else {
-            self.right_dock().opposite()
-        }
-    }
-
     /// 右侧视图区在现场中的记录；没有可记的视图且面板收着时为 `None`。
     pub(in crate::app) fn aux_session(&self) -> Option<AuxSession> {
         let tabs: Vec<(AuxKind, bool)> = (self.result_tabs().into_iter())
@@ -159,6 +151,7 @@ impl App {
                 "outline" => AuxTab::Outline,
                 "gitHistory" => AuxTab::GitHistory,
                 "problems" => AuxTab::Problems,
+                "output" => AuxTab::Output,
                 "results" if self.search_dialog.docked => AuxTab::Result(None),
                 "bookmarks"
                     if self.search_dialog.pins.iter().any(|(kind, _)| {
@@ -184,6 +177,7 @@ impl App {
             "outline" => Some(AuxTab::Outline),
             "gitHistory" => Some(AuxTab::GitHistory),
             "problems" => Some(AuxTab::Problems),
+            "output" => Some(AuxTab::Output),
             "results" if self.search_dialog.docked => Some(AuxTab::Result(None)),
             "bookmarks"
                 if self.search_dialog.pins.iter().any(|(kind, _)| {

@@ -181,8 +181,6 @@ pub struct SearchDialog {
     /// 放进面板的各种条目，每种一个标签，按放进来的先后排列。正在列出的一种的条目在上面各字段中，
     /// 它在这里的一项存着换下来的查找结果的列表；切换时互换（见 [`Listed`]）。
     pub(crate) pins: Vec<(PlacesKind, Listed)>,
-    /// 面板正在显示结果标签（而不是终端）。
-    pub(crate) in_panel: bool,
     /// 本次运行中移动过的结果标签各在哪一侧（右侧为真），最近移动的在后（见
     /// [`App::result_tab_right`]）。
     pub(crate) sides: Vec<(ResultTab, bool)>,

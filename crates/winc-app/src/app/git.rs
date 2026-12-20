@@ -434,6 +434,8 @@ pub(crate) struct GitState {
     /// 开着的 Git 输出标签已经显示到记录的第几个字节（见 `winc_editor::git::output_snapshot`）；
     /// 标签里是「暂无输出」的说明时为 0。
     pub output_shown: u64,
+    /// Git 输出已经写入输出面板的字节数。
+    pub output_logged: u64,
     /// 分支选择器里改变过默认展开状态的目录：（是否远程，目录路径）。
     pub branch_folders: HashSet<(bool, String)>,
 }
@@ -510,6 +512,7 @@ impl Default for GitState {
             merge: Default::default(),
             location_all: false,
             output_shown: 0,
+            output_logged: 0,
             push_preview: Arc::default(),
             transfer_commits: Arc::default(),
             clone_check: Arc::default(),

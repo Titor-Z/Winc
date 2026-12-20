@@ -202,6 +202,7 @@ impl Setting {
             | Setting::GitModule
             | Setting::GitHistoryModule
             | Setting::ProblemsModule
+            | Setting::OutputModule
             | Setting::GitConfirmPush
             | Setting::GitRememberCredentials
             | Setting::GitTrustAllRepositories

@@ -409,6 +409,7 @@ impl App {
             Target::GitPanel(hit) => Hover::GitPanel(hit),
             Target::OutlineDivider => Hover::OutlineDivider,
             Target::Problems(target) => Hover::Problems(target),
+            Target::Output => Hover::None,
             Target::CommitDrawerDivider(drawer) => Hover::CommitDrawerDivider(drawer),
             Target::SplitDivider => Hover::SplitDivider,
             Target::PaneDivider(index) => Hover::PaneDivider(index),
@@ -646,6 +647,10 @@ impl App {
                 }
                 return Target::Blocked;
             }
+        }
+        // 输出面板的日志区域：点击后把焦点交给输出面板。
+        if self.output_shown() && self.output_list_rect().contains(x, y) {
+            return Target::Output;
         }
         // 提交视图中工作树与储藏区域的上沿分隔线，先于标题行和相邻列表判定。
         if let Some(drawer) = self.commit_drawer_divider_at(x, y) {
@@ -1389,6 +1394,8 @@ pub(super) enum Target {
     OutlineDivider,
     /// 全局问题面板中的一处。
     Problems(crate::app::ProblemsTarget),
+    /// 输出面板的日志区域。
+    Output,
     /// 提交视图中工作树或储藏区域的上沿分隔线。
     CommitDrawerDivider(crate::app::git::commit::CommitDrawer),
     /// 分栏预览中间的分隔线。

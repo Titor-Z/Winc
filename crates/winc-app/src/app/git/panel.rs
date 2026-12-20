@@ -13,14 +13,10 @@ use winc_editor::{Document, DocumentId, Editor};
 use crate::app::scroll::set_scroll_line;
 use crate::app::{App, Clock, Focus};
 use crate::layout::SidebarView;
-use crate::theme::{ISLAND_GAP, ISLAND_MARGIN};
+use crate::theme::ISLAND_GAP;
 
 /// 面板标题行的高度（逻辑像素）：与终端面板的标题行相同，容纳 24 像素高的按钮。
 pub(crate) const PANEL_HEADER: f32 = 32.0;
-/// 面板默认的高度（逻辑像素）。
-///
-/// 取自调参：提交列表露出约十二行，详情一栏能显示说明和前几个改动的文件。
-const DEFAULT_HEIGHT: f32 = 340.0;
 /// 面板最矮的高度（逻辑像素）：标题行、日志的标题栏再加约五行提交。
 pub(crate) const MIN_HEIGHT: f32 = 200.0;
 /// 面板打开时编辑区至少保留的高度（逻辑像素），与终端面板相同。
@@ -82,13 +78,6 @@ impl Default for GitPanel {
 }
 
 impl GitPanel {
-    /// 面板露出的比例：0 是隐藏，1 是完全显示，过渡中按时钟插值。
-    pub(crate) fn share(&self) -> f32 {
-        let target = f32::from(u8::from(self.open));
-        self.motion
-            .map_or(target, |(from, clock)| clock.between(from, target))
-    }
-
     /// 显示的日志文档。
     fn current(&self) -> Option<&Document> {
         self.docs.get(self.at)

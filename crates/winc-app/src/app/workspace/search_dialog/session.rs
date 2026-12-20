@@ -103,12 +103,4 @@ impl App {
             let _ = right;
         }
     }
-
-    /// 恢复时在面板中显示结果标签 `tab`，焦点不动。
-    pub(in crate::app) fn show_restored_result(&mut self, tab: ResultTab) {
-        match tab {
-            None => self.list_results(),
-            Some(kind) => self.list_pinned(kind),
-        }
-    }
 }

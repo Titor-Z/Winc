@@ -1,6 +1,6 @@
 //! 语言服务器的状态文案、菜单和按文件分组的问题列表。
 
-use crate::app::input::context_menu::{MenuCommand, MenuEntry, MenuLabel};
+use crate::app::input::context_menu::{MenuCommand, MenuEntry};
 
 use super::*;
 
@@ -245,12 +245,6 @@ impl App {
         }
     }
 
-    /// 返回日志子菜单中第 `index` 个服务器（按文档使用的顺序）的名称。
-    pub(in crate::app) fn lsp_log_label(&self, id: DocumentId, index: usize) -> MenuLabel {
-        let name = self.lsp.keys(id).nth(index).map(ServerKey::name);
-        MenuLabel::plain(name.as_deref().unwrap_or(""))
-    }
-
     /// 执行语言服务器菜单命令。其余命令仍由原调用方处理。
     pub(in crate::app) fn run_lsp_command(&mut self, command: MenuCommand, id: DocumentId) -> bool {
         let keys: Vec<ServerKey> = self.lsp.keys(id).cloned().collect();
@@ -339,8 +333,10 @@ impl App {
             text.push_str(error);
         }
         drop(hub);
+        let shown = text.trim().to_owned();
+        self.output_log_text("lsp-trace", &shown);
         self.editor
-            .show_output(&t!("lsp-log-name", server = key.name()), text.trim());
+            .show_output(&t!("lsp-log-name", server = key.name()), &shown);
         self.relayout();
         self.request_redraw();
     }

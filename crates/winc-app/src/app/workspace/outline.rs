@@ -111,8 +111,6 @@ pub struct OutlineState {
     pub open: bool,
     /// 展开时符号列表的高度（逻辑像素），拖动标题行的上沿时改变。
     pub height: f32,
-    /// 大纲在辅助栏中时，面板正在显示它的标签（而不是终端或结果标签）。
-    pub in_panel: bool,
     /// 展开、收起的过渡：起点的列表高度与时钟；不在过渡中时为 `None`。
     pub motion: Option<(f32, Clock)>,
     /// 一个符号的下级正在展开或收起；没有时为 `None`。
@@ -158,7 +156,6 @@ impl Default for OutlineState {
         OutlineState {
             open: false,
             height: OUTLINE_HEIGHT,
-            in_panel: false,
             motion: None,
             fold: None,
             source: None,

@@ -243,7 +243,7 @@ impl App {
     pub(super) fn aux_tab_context_target(&self, x: f32, y: f32) -> Option<crate::app::AuxTab> {
         use crate::app::terminal::HeaderHit;
         match self.dock_header_hit_at(x, y)? {
-            HeaderHit::AuxTab(tab) | HeaderHit::AuxClose(tab) => Some(tab),
+            HeaderHit::AuxTab(tab) => Some(tab),
             _ => None,
         }
     }

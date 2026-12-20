@@ -56,6 +56,13 @@ impl App {
                         });
                 MenuLabel::plain(label.unwrap_or(""))
             }
+            MenuCommand::OutputChannel(i) => MenuLabel::plain(
+                self.panels
+                    .output
+                    .channels
+                    .get(i)
+                    .map_or("", |channel| channel.title()),
+            ),
             MenuCommand::OpenRecent(i) | MenuCommand::RemoveRecentFolder(i) => self.recent_label(i),
             MenuCommand::OutlineItem(i) => match self.panels.outline.items.get(i) {
                 Some(symbol) => {
@@ -244,13 +251,7 @@ impl App {
             }
             MenuCommand::ToolAuto | MenuCommand::ToolPreset(_) => self.tool_label(command),
             MenuCommand::LspServerChoice(i) => self.lsp_server_label(i),
-            MenuCommand::LspLogOf(i) => match &self.overlays.context_menu {
-                Some(ContextMenu {
-                    target: MenuTarget::Lsp(id),
-                    ..
-                }) => self.lsp_log_label(*id, i),
-                _ => MenuLabel::plain(""),
-            },
+            MenuCommand::LspLogOf(_) => MenuLabel::plain(""),
             MenuCommand::LogSquashCommits => {
                 let target = self.overlays.context_menu.as_ref().map(|m| &m.target);
                 let count = match target {

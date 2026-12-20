@@ -254,6 +254,7 @@ impl App {
             Focus::Outline => self.outline_key(&event.logical_key),
             Focus::Problems => self.on_key_problems(&event.logical_key),
             Focus::ProblemsFilter => self.on_key_problems_filter(event, &base, cmd),
+            Focus::Output => self.on_key_output(&event.logical_key),
             Focus::LogFilter | Focus::LogBranchSearch => self.on_key_log_field(event, &base, cmd),
             Focus::GitPanel if self.log_active() => self.log_key(&event.logical_key),
             Focus::GitPanel => {}
@@ -309,7 +310,7 @@ impl App {
     pub(in crate::app) fn key_context(&self) -> Context {
         match self.focus {
             Focus::Editor if self.markdown_keys() => Context::Markdown,
-            Focus::Problems => Context::Other,
+            Focus::Problems | Focus::Output => Context::Other,
             // Git 面板中的日志沿用编辑区的键位：日志的命令（如 `F2` 编辑说明）绑定在编辑区上。
             // 编辑文字的命令在面板中不可用，见 `App::action_available`。
             Focus::Editor | Focus::GitPanel => Context::Editor,

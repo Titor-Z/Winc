@@ -169,6 +169,7 @@ impl App {
                 global: GlobalSearch::default(),
                 outline: OutlineState::default(),
                 problems: Default::default(),
+                output: Default::default(),
                 views: Default::default(),
             },
             scroll: crate::app::scroll::ScrollState {

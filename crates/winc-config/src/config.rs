@@ -464,6 +464,8 @@ pub struct Config {
     pub git_history_enabled: Option<bool>,
     /// 是否启用问题面板模块（底部停靠栏中的全局诊断列表），默认为是。
     pub problems_enabled: Option<bool>,
+    /// 是否启用输出面板模块（底部停靠栏中的按频道日志），默认为是。
+    pub output_enabled: Option<bool>,
     /// 发布、推送或同步分支前是否先确认目标远程仓库，默认为是。
     ///
     /// 提示框上勾选「不再询问」后写成 `false`，可在设置中重新打开。

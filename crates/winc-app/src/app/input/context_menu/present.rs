@@ -226,6 +226,9 @@ impl App {
                 language_menu(self.editor.languages(), task, listed)
             }
             MenuTarget::InstallPlugin => install_plugin_menu_entries(),
+            MenuTarget::OutputChannel => (0..self.panels.output.channels.len())
+                .map(|i| MenuEntry::Item(MenuCommand::OutputChannel(i), true))
+                .collect(),
             MenuTarget::Plugin(path) => self.plugin_menu_entries(path),
             MenuTarget::CommunityPlugin(index) => self.community_plugin_menu_entries(*index),
             MenuTarget::PluginChoice(_)
@@ -1015,7 +1018,6 @@ impl App {
             MenuTarget::TabList => (0..self.editor.tab_count())
                 .map(|i| MenuEntry::Item(MenuCommand::ShowTab(i), true))
                 .collect(),
-            MenuTarget::Lsp(id) => self.lsp_menu(*id, true),
             MenuTarget::LspActions => self.lsp_action_menu(),
             MenuTarget::LatexProblems => {
                 let rc = [
@@ -1328,9 +1330,12 @@ impl App {
             MenuTarget::Font(setting) => Some(setting),
             _ => None,
         };
-        let min_width = control
-            .and_then(|setting| self.settings_layout().row(setting).map(|row| row.control.w))
-            .unwrap_or(0.0);
+        let min_width = match target {
+            MenuTarget::OutputChannel => 150.0,
+            _ => control
+                .and_then(|setting| self.settings_layout().row(setting).map(|row| row.control.w))
+                .unwrap_or(0.0),
+        };
 
         // 菜单项是否打勾、显示什么取决于目标，因此先记录目标，再准备菜单项。
         let (branches, stashes) = match target {
@@ -1372,7 +1377,7 @@ impl App {
             || self.discovering()
             || matches!(
                 self.overlays.context_menu.as_ref().map(|m| &m.target),
-                Some(MenuTarget::MarkdownBlock(..))
+                Some(MenuTarget::MarkdownBlock(..) | MenuTarget::OutputChannel)
             );
         if use_popup {
             let rows = self.popup_rows(&entries, context, &mut 0);

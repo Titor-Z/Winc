@@ -205,19 +205,16 @@ impl App {
                     self.run_terminal_command(command, block);
                 }
             }
-            MenuTarget::AuxTab(tab) => match command {
-                MenuCommand::MoveAuxTabs(right) => self.move_aux_tab(tab, right),
-                MenuCommand::MoveOutline(position) => self.set_outline_position(position),
-                MenuCommand::MoveView(_, place) => self.move_view(tab, place, None),
-                _ => {}
-            },
-            MenuTarget::OutlineHeader => match command {
-                MenuCommand::MoveOutline(position) => self.set_outline_position(position),
-                MenuCommand::MoveView(_, place) => {
-                    self.move_view(crate::app::AuxTab::Outline, place, None)
+            MenuTarget::AuxTab(tab) => {
+                if let MenuCommand::MoveView(_, place) = command {
+                    self.move_view(tab, place, None);
                 }
-                _ => {}
-            },
+            }
+            MenuTarget::OutlineHeader => {
+                if let MenuCommand::MoveView(_, place) = command {
+                    self.move_view(crate::app::AuxTab::Outline, place, None);
+                }
+            }
             MenuTarget::TerminalTab(id) => {
                 let Some(index) = self.activate_terminal_menu_target(id) else {
                     return;
@@ -364,6 +361,11 @@ impl App {
                     && let Some(&choice) = winc_config::RenderWhitespace::ALL.get(i)
                 {
                     self.set_render_whitespace(choice);
+                }
+            }
+            MenuTarget::OutputChannel => {
+                if let MenuCommand::OutputChannel(i) = command {
+                    self.select_output_channel(i);
                 }
             }
             MenuTarget::SearchStyle => {
@@ -722,9 +724,6 @@ impl App {
                 if let MenuCommand::ShowTab(i) = command {
                     self.activate_tab(i);
                 }
-            }
-            MenuTarget::Lsp(id) => {
-                self.run_lsp_command(command, id);
             }
             MenuTarget::LspActions => {
                 if let MenuCommand::LspApplyAction(index) = command {

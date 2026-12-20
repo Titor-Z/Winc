@@ -72,6 +72,14 @@ pub(super) fn header_tip(app: &App, hit: HeaderHit) -> Option<(Rect, String)> {
             let label = t!("cmd-split-terminal");
             Some((rect, with_key(label, Some(Action::SplitTerminal))))
         }
+        hit @ HeaderHit::OutputSelect => {
+            let rect = app.terminal_hovered_hit(hit)?;
+            Some((rect, t!("workspace-output-channel-select").to_owned()))
+        }
+        hit @ HeaderHit::OutputClear => {
+            let rect = app.terminal_hovered_hit(hit)?;
+            Some((rect, t!("workspace-output-clear").to_owned()))
+        }
         hit @ HeaderHit::OutlineFold => {
             let rect = app.terminal_hovered_hit(hit)?;
             let label = if app.outline_any_expanded() {
@@ -111,30 +119,10 @@ pub(super) fn header_tip(app: &App, hit: HeaderHit) -> Option<(Rect, String)> {
             };
             Some((rect, label))
         }
-        hit @ HeaderHit::AuxClose(crate::app::AuxTab::Outline) => {
-            let rect = app.terminal_hovered_hit(hit)?;
-            Some((rect, t!("workspace-outline-move-sidebar").to_owned()))
-        }
         hit @ HeaderHit::SearchDialog => {
             let rect = app.terminal_hovered_hit(hit)?;
             let name = t!("workspace-search-tool-open-dialog");
             Some((rect, with_key(name, Some(Action::OpenSearchDialog))))
-        }
-        hit @ HeaderHit::Hide => {
-            let rect = app.terminal_hovered_hit(hit)?;
-            Some((
-                rect,
-                with_key(
-                    aux_panel_label(
-                        app,
-                        app.terminal.group_dock(app.terminal_group_under_pointer()?),
-                        true,
-                    ),
-                    (app.terminal.group_dock(app.terminal_group_under_pointer()?)
-                        == crate::app::terminal::Dock::Primary)
-                        .then_some(Action::ToggleTerminalPanel),
-                ),
-            ))
         }
         hit @ HeaderHit::Run(button) => {
             use crate::app::terminal::run::RunButton;

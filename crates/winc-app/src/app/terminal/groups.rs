@@ -501,22 +501,6 @@ impl App {
         self.terminal_group_at(x, y) == Some(self.terminal.group_at)
     }
 
-    /// 面板级按钮只放在面板右上角的停靠栏里，不放在编辑器终端中。
-    pub(crate) fn terminal_panel_actions_here(&self) -> bool {
-        let t = &self.terminal;
-        if t.editor_document().is_some() {
-            return false;
-        }
-        let dock = t.group_dock(t.group_at);
-        let mut groups = t.dock_groups(dock);
-        let corner = if self.dock_shown(dock).1 {
-            groups.next()
-        } else {
-            groups.next_back()
-        };
-        corner == Some(t.group_at)
-    }
-
     /// 鼠标所在那一栏标签栏上 `hit` 的位置（悬停提示用）。
     pub(crate) fn terminal_hovered_hit(&self, hit: HeaderHit) -> Option<Rect> {
         let (x, y) = self.pointer.mouse;

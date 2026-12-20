@@ -525,6 +525,7 @@ impl SettingsPage {
                 S::GitModule,
                 S::GitHistoryModule,
                 S::ProblemsModule,
+                S::OutputModule,
                 S::TerminalModule,
                 S::RemoteModule,
                 S::LspModule,
@@ -821,6 +822,7 @@ impl Setting {
             S::GitModule
             | S::GitHistoryModule
             | S::ProblemsModule
+            | S::OutputModule
             | S::TerminalModule
             | S::RemoteModule
             | S::LspModule

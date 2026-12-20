@@ -263,6 +263,12 @@ fn draw_panel(app: &mut App, frame: &mut Frame<'_>) {
             workspace::problems::draw_problems(app, frame);
         });
     }
+    if app.output_shown() {
+        let dock = app.view_dock(crate::app::AuxTab::Output);
+        frame.with_opacity(dock_fade(app, dock), |frame| {
+            workspace::output::draw_output(app, frame);
+        });
+    }
     // 分栏之间的分隔线，悬停或拖动时加深。
     let active = app.active_terminal_group_split();
     for (i, line) in app.terminal_group_dividers().into_iter().enumerate() {
@@ -332,6 +338,10 @@ fn draw_dock_bar(app: &mut App, frame: &mut Frame<'_>, dock: Dock, card: Rect) {
                 buttons.push(HeaderHit::Maximize);
                 buttons.push(HeaderHit::OutlineFold);
             }
+            crate::app::AuxTab::Output => {
+                buttons.push(HeaderHit::Maximize);
+                buttons.push(HeaderHit::OutputClear);
+            }
             _ => buttons.push(HeaderHit::Maximize),
         }
     } else if app.terminal_capsule_shown(dock) {
@@ -355,6 +365,21 @@ fn draw_dock_bar(app: &mut App, frame: &mut Frame<'_>, dock: Dock, card: Rect) {
                     .into_iter()
                     .map(|(rect, hit)| (rect, HeaderHit::Git(hit))),
             );
+        }
+        Some(crate::app::AuxTab::Output) => {
+            let w = 150.0_f32.min(dynamic.w);
+            let h = 28.0_f32.min(header.h);
+            if w > 0.0 {
+                let rect = Rect::new(dynamic.right() - w, header.y + (header.h - h) / 2.0, w, h);
+                let title = app
+                    .panels
+                    .output
+                    .current_channel()
+                    .map_or("", |channel| channel.title());
+                let hovered = app.pointer.hover == Hover::TerminalHeader(HeaderHit::OutputSelect);
+                super::controls::popup_value(app, frame, rect, title, false, hovered, header);
+                hits.push((rect, HeaderHit::OutputSelect));
+            }
         }
         None => {
             if let Some(at) = app.terminal_bar_group(dock) {
@@ -400,6 +425,7 @@ fn draw_dock_bar(app: &mut App, frame: &mut Frame<'_>, dock: Dock, card: Rect) {
             }
             HeaderHit::SearchDialog => icons::external(frame, c, color, header),
             HeaderHit::OutlineFold => workspace::outline::draw_fold_icon(app, frame, rect, header),
+            HeaderHit::OutputClear => icons::trash(frame, c, color, header),
             HeaderHit::Git(crate::app::git::panel::PanelHit::Maximize) => {
                 if app.git.panel.full {
                     icons::shrink(frame, c, color, header);

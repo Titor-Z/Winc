@@ -492,6 +492,12 @@ impl App {
         Rect::new(x, y, right - x, bottom - y)
     }
 
+    /// 右下角提示浮层所在的区域：整个窗口，底边到状态栏上沿。
+    pub(crate) fn notice_area(&self) -> Rect {
+        let status = self.layout.status;
+        Rect::new(0.0, 0.0, self.layout.window.w, status.y.max(0.0))
+    }
+
     /// 右上角浮层的上边界（不含留白）：编辑区或面板的查找条打开时是查找条的下边；最大化、
     /// 还原途中是区域的上边。
     pub(crate) fn overlay_top(&self) -> f32 {

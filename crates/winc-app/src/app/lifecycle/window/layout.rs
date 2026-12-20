@@ -118,8 +118,12 @@ impl App {
             };
             let room = (h - status_height - top - BAR_HEIGHT - 2.0 * PICKER_PAD - 16.0).max(0.0);
             let most = ((room / PICKER_ROW).floor() as usize).clamp(1, PICKER_MAX_ROWS);
-            self.layout
-                .place_picker(self.overlays.picker.hits.len().clamp(1, most), top);
+            let rows = self.overlays.picker.hits.len().clamp(1, most);
+            if self.overlays.picker.notices {
+                self.layout.place_notice_picker(rows);
+            } else {
+                self.layout.place_picker(rows, top);
+            }
         }
         self.place_editor_parts();
         // 依附于触发位置的浮层在终端、窗格都排好以后再放。

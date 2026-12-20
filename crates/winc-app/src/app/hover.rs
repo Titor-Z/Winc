@@ -171,12 +171,13 @@ impl Hover {
                 | Hover::TerminalHeader(
                     terminal::HeaderHit::AuxTab(_)
                         | terminal::HeaderHit::SearchDialog
+                        | terminal::HeaderHit::OutputSelect
+                        | terminal::HeaderHit::OutputClear
                         | terminal::HeaderHit::Maximize
                         | terminal::HeaderHit::Panel
                         | terminal::HeaderHit::Split
                         | terminal::HeaderHit::ShellMenu
                         | terminal::HeaderHit::Find(_)
-                        | terminal::HeaderHit::Hide
                         | terminal::HeaderHit::Run(_),
                 )
                 | Hover::Status(

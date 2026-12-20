@@ -91,6 +91,7 @@ impl App {
             Setting::GitModule => self.git_enabled(),
             Setting::GitHistoryModule => self.git_history_module_enabled(),
             Setting::ProblemsModule => self.problems_module_enabled(),
+            Setting::OutputModule => self.output_module_enabled(),
             Setting::GitConfirmPush => self.config.git_confirm_push != Some(false),
             Setting::GitRememberCredentials => self.config.git_remember_credentials != Some(false),
             Setting::GitTrustAllRepositories => {
@@ -269,6 +270,7 @@ impl App {
             Setting::GitModule => self.config.git_enabled = Some(on),
             Setting::GitHistoryModule => self.config.git_history_enabled = Some(on),
             Setting::ProblemsModule => self.config.problems_enabled = Some(on),
+            Setting::OutputModule => self.config.output_enabled = Some(on),
             Setting::GitConfirmPush => self.config.git_confirm_push = Some(on),
             Setting::GitRememberCredentials => {
                 self.config.git_remember_credentials = Some(on);
@@ -429,6 +431,13 @@ impl App {
                 self.show_aux_tab(AuxTab::Problems);
             } else {
                 self.hide_problems_view();
+            }
+        }
+        if setting == Setting::OutputModule {
+            if on {
+                self.show_aux_tab(AuxTab::Output);
+            } else {
+                self.hide_output_view();
             }
         }
         if setting == Setting::GitTrustAllRepositories {

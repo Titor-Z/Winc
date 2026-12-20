@@ -312,30 +312,6 @@ impl App {
         }
     }
 
-    /// 点击状态栏时，为文档尚未启动的服务器重新给出启用提示。
-    ///
-    /// 不受本次会话已询问和本项目不再询问的限制。提示已在显示时不重复添加。没有可启动的服务器时
-    /// 返回 `false`，由调用方改为弹出状态菜单。
-    pub(in crate::app) fn reoffer_lsp(&mut self, id: DocumentId) -> bool {
-        let hub = self.lsp_hub();
-        let keys: Vec<ServerKey> = (self.lsp.automatic_servers(id))
-            .filter(|key| !hub.borrow().known(key))
-            .cloned()
-            .collect();
-        if keys.is_empty() {
-            return false;
-        }
-        for key in keys {
-            let showing = self.notices.cards().iter().any(|notice| {
-                matches!(&notice.action, Some(NoticeAction::EnableLsp(offered)) if *offered == key)
-            });
-            if !showing {
-                self.post_lsp_offer(key, true);
-            }
-        }
-        true
-    }
-
     /// 在提示栈中给出启用服务器的选择，说明一行写明服务器可能运行项目中的代码。
     ///
     /// 关闭提示或提示到期即为暂不启用。

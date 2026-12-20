@@ -132,7 +132,7 @@ pub struct Logged {
     pub at: Instant,
 }
 
-/// 右上角的提示栈，排在前面的在上面（较新）。
+/// 右下角的提示栈，排在前面的在下面（较新）。
 #[derive(Default)]
 pub struct Notices {
     /// 栈中的提示，包括正在淡出的。

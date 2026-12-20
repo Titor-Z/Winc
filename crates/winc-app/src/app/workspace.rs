@@ -23,6 +23,7 @@ pub(super) mod folders;
 pub(super) mod global;
 pub(super) mod loading;
 pub(super) mod outline;
+pub(crate) mod output;
 pub(crate) mod panes;
 pub(crate) mod picker;
 pub(super) mod places;
@@ -155,6 +156,8 @@ pub(crate) struct Panels {
     pub outline: OutlineState,
     /// 全局问题面板的状态。
     pub problems: workspace::problems::ProblemsState,
+    /// 输出面板的状态。
+    pub output: workspace::output::OutputLog,
     /// 右侧视图区的状态。
     pub views: ViewDock,
 }

@@ -862,6 +862,12 @@ pub fn terminal(frame: &mut Frame<'_>, center: (f32, f32), color: Color, clip: R
     framed(frame, Icon::Terminal, center, color, clip);
 }
 
+/// 绘制输出面板图标，约 13×10：三道横线、末行较短，表示输出文本，线条风格，笔宽 `STROKE`。
+pub fn output(frame: &mut Frame<'_>, center: (f32, f32), color: Color, clip: Rect) {
+    let (icon, extent) = (Icon::Text, fit(12.5, 15.5));
+    draw(frame, icon, center, extent, STROKE, color, clip);
+}
+
 /// 绘制远端连接指示图标：两枚相向的折线组成 `><` 形，约 11×11 逻辑像素。
 ///
 /// 采用 VS Code 远端指示符的样式：左边折线偏下、指向右，右边折线偏上、指向左，笔宽与箭头

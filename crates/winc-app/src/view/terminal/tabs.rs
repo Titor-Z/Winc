@@ -94,6 +94,7 @@ pub(super) fn draw_capsules(
             AuxTab::Result(None) => icons::search(frame, center(rect), 0.93, color, icon_clip),
             AuxTab::Result(Some(_)) => icons::bookmark(frame, center(rect), color, icon_clip),
             AuxTab::GitHistory => icons::history(frame, center(rect), color, icon_clip),
+            AuxTab::Output => icons::output(frame, center(rect), color, icon_clip),
             AuxTab::Problems => {
                 let (errors, _) = app.global_problem_counts();
                 let color = if errors > 0 { p.error } else { color };
@@ -158,6 +159,7 @@ pub(in crate::view) fn aux_label(tab: AuxTab) -> &'static str {
         AuxTab::Result(Some(kind)) => kind.title(),
         AuxTab::GitHistory => winc_i18n::t!("workspace-sidebar-git-history"),
         AuxTab::Problems => winc_i18n::t!("workspace-problems-title"),
+        AuxTab::Output => winc_i18n::t!("workspace-output-title"),
     }
 }
 

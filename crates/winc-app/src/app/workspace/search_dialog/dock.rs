@@ -140,53 +140,6 @@ impl App {
         d.docked.then_some(None).into_iter().chain(pins).collect()
     }
 
-    /// 在面板中显示结果标签 `tab`，焦点放进结果列表。
-    pub(in crate::app) fn show_result_tab(&mut self, tab: ResultTab) {
-        self.show_aux_tab(crate::app::AuxTab::Result(tab));
-    }
-
-    /// 关闭结果标签 `tab`。关闭的是正在显示的标签时改为显示余下的最后一个视图；没有了时显示
-    /// 终端，面板里啥也没有时保持空白或收起（见 [`App::after_aux_tab_closed`]）。
-    pub(in crate::app) fn close_result_tab(&mut self, tab: ResultTab) {
-        let aux = crate::app::AuxTab::Result(tab);
-        let dock = if self.panels.views.bottom.contains(&aux) {
-            self.bottom_dock()
-        } else {
-            self.right_dock()
-        };
-        let shown = if dock == self.right_dock() {
-            self.panels.views.active == Some(aux)
-        } else {
-            self.panels.views.bottom_active == Some(aux)
-        };
-        match tab {
-            None => self.search_dialog.docked = false,
-            Some(kind) => {
-                if self.search_dialog.pinned == Some(kind) {
-                    self.list_results();
-                }
-                self.search_dialog.pins.retain(|(k, _)| *k != kind);
-            }
-        }
-        self.panels.views.right.retain(|t| *t != aux);
-        self.panels.views.bottom.retain(|t| *t != aux);
-        if shown {
-            self.set_dock_active(dock, None);
-            if let Some(&next) = self.aux_tabs_in(dock).last() {
-                self.show_aux_tab(next);
-                return;
-            }
-            if self.focus_in_docked_search() {
-                self.set_focus(Focus::Editor);
-            }
-            if dock != self.right_dock() && !self.terminal.dock_has_tabs(dock) {
-                self.set_dock_open(dock, false);
-            }
-        }
-        self.relayout();
-        self.request_redraw();
-    }
-
     /// 辅助标签所在的面板正在显示结果标签。
     pub(crate) fn docked_search_shown(&self) -> bool {
         let d = &self.search_dialog;

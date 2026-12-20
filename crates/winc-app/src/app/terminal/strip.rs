@@ -10,8 +10,6 @@ use super::super::animation::{Clock, EXIT_FADE, MODULE_FADE, Presence, TAB_SLIDE
 use super::{App, Focus};
 use crate::field::TextField;
 
-/// 标签栏给标签预留空间时按一个标准标签算的宽度（逻辑像素），不影响标签自身的宽度。
-pub(crate) const TAB_STANDARD: f32 = 120.0;
 /// 标签最宽宽度（逻辑像素）：名字再长也不超过它。
 pub(crate) const TAB_MAX: f32 = 220.0;
 /// 标签多、面板窄时一起变窄，最窄多少：还看得见两三个字和关闭按钮。名字本来就更短的标签保持

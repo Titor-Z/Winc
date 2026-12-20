@@ -54,6 +54,8 @@ pub(crate) enum AuxTab {
     GitHistory,
     /// 全局问题面板。
     Problems,
+    /// 输出面板（按频道的只追加日志）。
+    Output,
 }
 
 impl AuxTab {
@@ -64,14 +66,14 @@ impl AuxTab {
             AuxTab::Search => Some(SidebarView::Search),
             AuxTab::Commit => Some(SidebarView::Commit),
             AuxTab::GitHistory => Some(SidebarView::GitHistory),
-            AuxTab::Outline | AuxTab::Result(_) | AuxTab::Problems => None,
+            AuxTab::Outline | AuxTab::Result(_) | AuxTab::Problems | AuxTab::Output => None,
         }
     }
 
     /// 作为侧栏内容绘制的视图；Git 历史是独立渲染的视图，不走文件树/搜索/提交的侧栏路径。
     pub(crate) fn sidebar_content_view(self) -> Option<SidebarView> {
         match self {
-            AuxTab::GitHistory | AuxTab::Problems => None,
+            AuxTab::GitHistory | AuxTab::Problems | AuxTab::Output => None,
             _ => self.sidebar_view(),
         }
     }
@@ -175,6 +177,7 @@ impl App {
                 self.git_enabled() && self.git_history_module_enabled() && self.git.root.is_some()
             }
             AuxTab::Problems => self.problems_module_enabled(),
+            AuxTab::Output => self.output_module_enabled(),
         }
     }
 
@@ -203,8 +206,8 @@ impl App {
                 views.push(tab);
             }
         }
-        // 模块开启时把 Git 历史和问题面板默认补在底部末尾，顺序为 Git 历史、问题。
-        for tab in [AuxTab::GitHistory, AuxTab::Problems] {
+        // 模块开启时把 Git 历史、问题面板与输出面板默认补在底部末尾。
+        for tab in [AuxTab::GitHistory, AuxTab::Problems, AuxTab::Output] {
             let in_sidebar = tab == AuxTab::GitHistory
                 && self.panels.sidebar.views.contains(&SidebarView::GitHistory);
             if self.view_available(tab)
@@ -229,7 +232,7 @@ impl App {
         match tab {
             AuxTab::Outline => ViewPlacement::FilesBottom,
             AuxTab::Result(_) => ViewPlacement::Right,
-            AuxTab::Problems => ViewPlacement::Bottom,
+            AuxTab::Problems | AuxTab::Output => ViewPlacement::Bottom,
             AuxTab::GitHistory => {
                 if self.panels.sidebar.views.contains(&SidebarView::GitHistory) {
                     ViewPlacement::Left
@@ -257,11 +260,6 @@ impl App {
     /// 结果标签 `tab` 是否在右侧（结果标签现在都在右侧统一视图区）。
     pub(crate) fn result_tab_right(&self, _tab: ResultTab) -> bool {
         true
-    }
-
-    /// 辅助标签 `tab` 是否在右侧。
-    pub(crate) fn aux_tab_right(&self, tab: AuxTab) -> bool {
-        self.view_placement(tab) == ViewPlacement::Right
     }
 
     /// 辅助标签 `tab` 所在的停靠面板；左侧视图返回右侧停靠栏（仅作兼容）。
@@ -307,7 +305,7 @@ impl App {
         let stored = self.stored_views_in(dock);
         self.aux_tabs_in(dock)
             .iter()
-            .any(|tab| *tab != AuxTab::Problems || stored.contains(tab))
+            .any(|tab| !matches!(tab, AuxTab::Problems | AuxTab::Output) || stored.contains(tab))
     }
 
     /// 大纲的标签正在显示。
@@ -322,6 +320,12 @@ impl App {
     pub(crate) fn problems_shown(&self) -> bool {
         let dock = self.view_dock(AuxTab::Problems);
         self.shown_aux_tab_in(dock) == Some(AuxTab::Problems)
+    }
+
+    /// 输出面板正在显示。
+    pub(crate) fn output_shown(&self) -> bool {
+        let dock = self.view_dock(AuxTab::Output);
+        self.shown_aux_tab_in(dock) == Some(AuxTab::Output)
     }
 
     /// 面板 `dock` 正在显示的视图；显示的是终端或空白时为 `None`。
@@ -448,6 +452,7 @@ impl App {
             AuxTab::Result(_) => Focus::SearchDock,
             AuxTab::GitHistory => Focus::GitPanel,
             AuxTab::Problems => Focus::Problems,
+            AuxTab::Output => Focus::Output,
         }
     }
 
@@ -493,7 +498,8 @@ impl App {
             | AuxTab::Search
             | AuxTab::Commit
             | AuxTab::GitHistory
-            | AuxTab::Problems => {
+            | AuxTab::Problems
+            | AuxTab::Output => {
                 self.set_dock_active(dock, Some(tab));
                 if tab == AuxTab::Search {
                     self.sync_search_history_fields();
@@ -539,31 +545,6 @@ impl App {
         self.request_redraw();
     }
 
-    /// 关闭辅助标签 `tab`：大纲放回文件树下方，结果标签关掉。
-    pub(in crate::app) fn close_aux_tab(&mut self, tab: AuxTab) {
-        match tab {
-            AuxTab::Outline => self.move_view(AuxTab::Outline, ViewPlacement::FilesBottom, None),
-            AuxTab::Result(tab) => self.close_result_tab(tab),
-            AuxTab::GitHistory => {
-                let dock = self.view_dock(AuxTab::GitHistory);
-                self.set_dock_active(dock, None);
-                self.git_hide_history_panel();
-            }
-            _ => {}
-        }
-    }
-
-    /// 兼容旧调用：把大纲移到某个位置。`sidebar` 放回文件树下方，其余移到右侧。
-    pub(in crate::app) fn set_outline_position(&mut self, position: winc_config::OutlinePosition) {
-        use winc_config::OutlinePosition;
-        let target = if position == OutlinePosition::Sidebar {
-            ViewPlacement::FilesBottom
-        } else {
-            ViewPlacement::Right
-        };
-        self.move_view(AuxTab::Outline, target, None);
-    }
-
     /// 把视图移到 `target`，`index` 是目标胶囊组中的位置（`None` 为末尾）。
     pub(in crate::app) fn move_view(
         &mut self,
@@ -600,10 +581,6 @@ impl App {
         self.relayout();
         self.remember_session();
         self.request_redraw();
-    }
-
-    fn dock_index(&self, dock: Dock) -> usize {
-        if dock == self.right_dock() { 0 } else { 1 }
     }
 
     fn move_view_to_dock(&mut self, tab: AuxTab, target: ViewPlacement, index: Option<usize>) {
@@ -775,18 +752,6 @@ impl App {
         }
     }
 
-    /// 把辅助标签 `tab` 移到右侧（`right` 为真）或左侧。
-    pub(in crate::app) fn move_aux_tab(&mut self, tab: AuxTab, right: bool) {
-        let target = if right {
-            ViewPlacement::Right
-        } else if tab == AuxTab::Outline {
-            ViewPlacement::FilesBottom
-        } else {
-            ViewPlacement::Left
-        };
-        self.move_view(tab, target, None);
-    }
-
     /// 视图离开了右侧：没有终端也没有别的视图时收起（右侧空白面板由顶栏按钮控制，不主动收起）。
     fn leave_dock(&mut self, dock: Dock) {
         if dock != self.right_dock()
@@ -853,6 +818,32 @@ impl App {
             affected.push(bottom_dock);
         }
         if matches!(self.focus, Focus::Problems | Focus::ProblemsFilter) {
+            self.set_focus(Focus::Editor);
+        }
+        for dock in affected {
+            self.after_aux_tab_closed(dock);
+        }
+        self.relayout();
+        self.request_redraw();
+    }
+
+    /// 关闭输出面板模块时从窗口移除输出视图：所有停靠栏中的标签都去掉，焦点在里面时
+    /// 回到编辑区。
+    pub(in crate::app) fn hide_output_view(&mut self) {
+        let tab = AuxTab::Output;
+        self.panels.views.right.retain(|t| *t != tab);
+        self.panels.views.bottom.retain(|t| *t != tab);
+        let (right_dock, bottom_dock) = (self.right_dock(), self.bottom_dock());
+        let mut affected = Vec::new();
+        if self.panels.views.active == Some(tab) {
+            self.panels.views.active = None;
+            affected.push(right_dock);
+        }
+        if self.panels.views.bottom_active == Some(tab) {
+            self.panels.views.bottom_active = None;
+            affected.push(bottom_dock);
+        }
+        if self.focus == Focus::Output {
             self.set_focus(Focus::Editor);
         }
         for dock in affected {
@@ -930,10 +921,6 @@ impl App {
     }
 
     /// 底部「终端」胶囊的位置。
-    pub(crate) fn bottom_terminal_tab(&self) -> Option<Rect> {
-        self.dock_terminal_tab(self.bottom_dock())
-    }
-
     /// 正在拖动的视图 `tab` 在 (`x`, `y`) 松开时放到哪里，以及标出落点的区域。
     pub(crate) fn aux_drop_at(&self, tab: AuxTab, x: f32, y: f32) -> Option<(AuxDrop, Rect)> {
         let from = self.view_placement(tab);
@@ -1169,11 +1156,6 @@ impl App {
         None
     }
 
-    /// 指针是否在右侧视图区的侧栏视图（文件、搜索、提交）上。
-    pub(crate) fn pointer_in_right_sidebar(&self, x: f32, y: f32) -> bool {
-        self.pointer_in_dock_sidebar(x, y) == Some(self.right_dock())
-    }
-
     /// 如果指针在某个停靠栏的侧栏视图上，临时把对应几何换进左侧栏字段执行 `f`。
     pub(in crate::app) fn with_pointer_sidebar_layout<R>(
         &mut self,
@@ -1185,6 +1167,18 @@ impl App {
             Some(dock) => self.with_dock_sidebar_layout(dock, f),
             None => f(self),
         }
+    }
+
+    /// 测试用：临时换入右侧侧栏视图的几何，执行 `f`。
+    #[cfg(test)]
+    pub(crate) fn with_right_sidebar_layout<R>(&mut self, f: impl FnOnce(&mut Self) -> R) -> R {
+        self.with_dock_sidebar_layout(self.right_dock(), f)
+    }
+
+    /// 测试用：临时换入底部侧栏视图的几何，执行 `f`。
+    #[cfg(test)]
+    pub(crate) fn with_bottom_sidebar_layout<R>(&mut self, f: impl FnOnce(&mut Self) -> R) -> R {
+        self.with_dock_sidebar_layout(self.bottom_dock(), f)
     }
 
     fn swap_dock_sidebar_fields(l: &mut crate::layout::Layout, dock: Dock, right_dock: Dock) {
@@ -1280,15 +1274,5 @@ impl App {
             .or(self.hits.branch)
             .or(self.hits.right_branch)
             .or(self.hits.bottom_branch)
-    }
-
-    /// 用于绘制右侧侧栏视图：临时换入几何，执行 `f`。
-    pub(crate) fn with_right_sidebar_layout<R>(&mut self, f: impl FnOnce(&mut Self) -> R) -> R {
-        self.with_dock_sidebar_layout(self.right_dock(), f)
-    }
-
-    /// 用于绘制底部侧栏视图：临时换入几何，执行 `f`。
-    pub(crate) fn with_bottom_sidebar_layout<R>(&mut self, f: impl FnOnce(&mut Self) -> R) -> R {
-        self.with_dock_sidebar_layout(self.bottom_dock(), f)
     }
 }

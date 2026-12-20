@@ -8,6 +8,7 @@ use super::*;
 pub(super) fn command_label(command: MenuCommand) -> &'static str {
     match command {
         MenuCommand::PluginContribution(_) | MenuCommand::PluginButton(_) => "",
+        MenuCommand::OutputChannel(_) => "",
         MenuCommand::CustomizeSnippet(false) => t!("menu-customize-snippet"),
         MenuCommand::CustomizeSnippet(true) => t!("menu-customize-snippet-project"),
         MenuCommand::GitAction(Action::GitShowLog) => t!("workspace-tip-git-log"),
@@ -140,13 +141,6 @@ pub(super) fn command_label(command: MenuCommand) -> &'static str {
         MenuCommand::TabClosePosition(position) => {
             crate::layout::tab_close_position_label(position)
         }
-        MenuCommand::MoveOutline(position) => match position {
-            winc_config::OutlinePosition::Sidebar => t!("workspace-outline-move-sidebar"),
-            winc_config::OutlinePosition::Bottom => t!("workspace-aux-move-bottom"),
-            winc_config::OutlinePosition::Right => t!("workspace-aux-move-right"),
-        },
-        MenuCommand::MoveAuxTabs(true) => t!("workspace-aux-move-right"),
-        MenuCommand::MoveAuxTabs(false) => t!("workspace-aux-move-bottom"),
         MenuCommand::MoveView(_, crate::app::workspace::aux_tabs::ViewPlacement::Left) => {
             t!("workspace-aux-move-left")
         }
@@ -245,7 +239,6 @@ pub(super) fn command_label(command: MenuCommand) -> &'static str {
         MenuCommand::ToggleBlame => t!("menu-git-blame"),
         MenuCommand::MergeBlame(_) => t!("menu-git-blame"),
         MenuCommand::GitStash => t!("menu-git-stash"),
-        MenuCommand::CommitRun => t!("git-commit-button"),
         MenuCommand::CommitDiscardAll => t!("menu-commit-discard-all"),
         MenuCommand::CommitDiscardChecked => t!("menu-commit-discard-checked"),
         MenuCommand::CommitCheckAll(true) => t!("menu-commit-check-all"),

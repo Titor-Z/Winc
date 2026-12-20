@@ -142,6 +142,7 @@ impl Setting {
             Setting::GitModule => Some(t!("settings-git-module-desc")),
             Setting::GitHistoryModule => Some(t!("settings-git-history-module-desc")),
             Setting::ProblemsModule => Some(t!("settings-problems-module-desc")),
+            Setting::OutputModule => Some(t!("settings-output-module-desc")),
             Setting::RemoteModule => Some(t!("settings-remote-module-desc")),
             Setting::LspModule => Some(t!("settings-lsp-module-desc")),
             Setting::PluginsModule => Some(t!("settings-plugins-module-desc")),

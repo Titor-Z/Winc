@@ -123,10 +123,6 @@ fn the_right_panel_can_open_empty_with_a_drop_hint() {
         !hits.contains(&crate::app::terminal::HeaderHit::New),
         "空的右侧面板不应显示默认的新建终端「+」：{hits:?}"
     );
-    assert!(
-        !hits.contains(&crate::app::terminal::HeaderHit::Hide),
-        "空的右侧面板不应显示隐藏按钮：{hits:?}"
-    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -351,10 +347,6 @@ fn right_aux_view_header_has_no_hide_button() {
             .collect::<Vec<_>>()
     };
     let shown = hits();
-    assert!(
-        !shown.contains(&HeaderHit::Hide),
-        "右侧辅助标签标题栏不应画隐藏按钮：{shown:?}"
-    );
     assert!(
         shown.contains(&HeaderHit::Maximize),
         "右侧辅助标签仍保留最大化按钮：{shown:?}"

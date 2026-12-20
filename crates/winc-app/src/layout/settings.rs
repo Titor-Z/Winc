@@ -386,6 +386,8 @@ pub enum Setting {
     GitHistoryModule,
     /// 问题面板模块的开关（底部停靠栏的全局问题列表）。
     ProblemsModule,
+    /// 输出面板模块的开关（底部停靠栏的按频道日志）。
+    OutputModule,
     /// 发布、推送或同步分支前确认（`git.confirmPush`）。
     GitConfirmPush,
     /// 允许记住 HTTP(S) 密码（`git.rememberCredentials`）。

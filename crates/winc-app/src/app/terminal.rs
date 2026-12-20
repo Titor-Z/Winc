@@ -141,8 +141,6 @@ pub(crate) enum HeaderHit {
     New,
     /// 「重新启动」：shell 退出了、或者辅助进程退出了时。
     Restart,
-    /// 收起标签栏所在的停靠面板。
-    Hide,
     /// 「+」右边选 shell 的按钮。
     ShellMenu,
     /// 辅助标签：大纲或结果标签（见 [`crate::app::AuxTab`]）。
@@ -151,12 +149,14 @@ pub(crate) enum HeaderHit {
     Terminal(Dock),
     /// 动态工具栏上的 Git 历史操作。
     Git(crate::app::git::panel::PanelHit),
-    /// 辅助标签的关闭按钮：大纲放回文件树下方，结果标签关掉。
-    AuxClose(crate::app::AuxTab),
     /// 显示「搜索」标签时的「在对话框中打开」。
     SearchDialog,
     /// 显示大纲标签时的「全部展开」「全部折叠」。
     OutlineFold,
+    /// 显示输出面板时的频道选择下拉。
+    OutputSelect,
+    /// 显示输出面板时的「清空当前频道」。
+    OutputClear,
     /// 最大化面板，或者还原（⌘⇧↩）。
     Maximize,
     /// 把编辑器终端移回面板。

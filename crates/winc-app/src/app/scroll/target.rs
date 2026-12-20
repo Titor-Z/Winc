@@ -42,6 +42,8 @@ pub(crate) enum ScrollTarget {
     Outline,
     /// 全局问题面板的问题列表。
     Problems,
+    /// 输出面板的日志区域。
+    Output,
     /// 全局搜索的结果列表。
     Results,
     /// 文件树。
@@ -89,6 +91,7 @@ impl ScrollTarget {
                 | Self::CommitStashes
                 | Self::Outline
                 | Self::Problems
+                | Self::Output
                 | Self::Results
                 | Self::Tree
                 | Self::TerminalStrip
@@ -212,6 +215,8 @@ impl App {
             ScrollTarget::Outline
         } else if self.problems_shown() && self.problems_list_rect().contains(x, y) {
             ScrollTarget::Problems
+        } else if self.output_shown() && self.output_list_rect().contains(x, y) {
+            ScrollTarget::Output
         } else if self.panel_shown() && l.sidebar.contains(x, y) {
             ScrollTarget::Results
         } else if l.sidebar.contains(x, y) || self.in_tree_overflow(x, y) {
@@ -363,6 +368,11 @@ impl App {
             | ScrollTarget::LogBranches
             | ScrollTarget::LogRail
             | ScrollTarget::LogFiles => self.scroll_pane_by(target, dy),
+            ScrollTarget::Output => {
+                self.scroll_pane_by(target, dy);
+                self.panels.output.follow =
+                    self.panels.output.scroll >= self.output_max_scroll() - 0.5;
+            }
         }
         if target.moves_rows() {
             self.set_hover(self.hover_at(self.pointer.mouse.0, self.pointer.mouse.1));
@@ -401,6 +411,7 @@ impl App {
             ScrollTarget::CommitStashes => Some(self.git.commit.stashes.scroll),
             ScrollTarget::Outline => Some(self.panels.outline.scroll),
             ScrollTarget::Problems => Some(self.panels.problems.scroll),
+            ScrollTarget::Output => Some(self.panels.output.scroll),
             ScrollTarget::Results => Some(self.panels.global.scroll),
             ScrollTarget::Tree => Some(self.panels.tree.scroll),
             ScrollTarget::LogDetails => {
@@ -434,6 +445,7 @@ impl App {
             ScrollTarget::CommitStashes => self.stash_max_scroll(),
             ScrollTarget::Outline => self.outline_max_scroll(),
             ScrollTarget::Problems => self.problems_max_scroll(),
+            ScrollTarget::Output => self.output_max_scroll(),
             ScrollTarget::Results => self.results_max_scroll(),
             ScrollTarget::Tree => {
                 let rows = self.editor.workspace.as_ref().map_or(0, |w| w.rows().len());
@@ -475,6 +487,7 @@ impl App {
             ScrollTarget::CommitStashes => self.git.commit.stashes.scroll = scroll,
             ScrollTarget::Outline => self.panels.outline.scroll = scroll,
             ScrollTarget::Problems => self.panels.problems.scroll = scroll,
+            ScrollTarget::Output => self.panels.output.scroll = scroll,
             ScrollTarget::Results => self.panels.global.scroll = scroll,
             ScrollTarget::Tree => self.panels.tree.scroll = scroll,
             ScrollTarget::LogDetails => {

@@ -372,6 +372,9 @@ impl App {
             })
             .collect();
         for ((plugin, run, title), text) in taken {
+            for line in text.0.lines() {
+                self.output_plain("plugin", line);
+            }
             self.write_plugin_log(&plugin, run, &title, (&text.0, text.1));
         }
     }

@@ -347,9 +347,12 @@ impl App {
         }
 
         let target = self.layout.picker.h;
-        // 位置浮窗和分支、位置选择器都依附于触发位置，筛选时高度直接到位：卡片边沿的滑动会使
-        // 列表看起来在滚动。
-        if self.overlays.picker.places.is_some() || self.picker_is_git() {
+        // 位置浮窗、分支、位置选择器和最近的提示都依附于触发位置，筛选时高度直接到位：卡片
+        // 边沿的滑动会使列表看起来在滚动。
+        if self.overlays.picker.places.is_some()
+            || self.picker_is_git()
+            || self.overlays.picker.notices
+        {
             self.overlays.picker.motion = None;
             self.overlays.picker.height = Some((target, size));
             return;

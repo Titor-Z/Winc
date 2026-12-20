@@ -5,6 +5,7 @@ use super::*;
 pub(super) mod diagnostics;
 mod no_folder;
 pub(super) mod outline;
+pub(super) mod output;
 pub(super) mod panel;
 pub(super) mod problems;
 pub(super) mod search_dialog;

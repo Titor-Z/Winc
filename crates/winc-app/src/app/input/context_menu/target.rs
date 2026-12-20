@@ -19,6 +19,8 @@ pub enum MenuTarget {
     Snippet(std::sync::Arc<crate::app::plugins::SnippetEntry>),
     /// 辅助栏标签栏上的一个辅助标签。
     AuxTab(crate::app::AuxTab),
+    /// 输出面板顶栏频道选择器的菜单。
+    OutputChannel,
     /// 底部面板「搜索」结果列表中的一行。
     SearchDock(usize),
     /// 文件树下方大纲的标题行。
@@ -173,8 +175,6 @@ pub enum MenuTarget {
     SearchHistory(bool),
     /// LaTeX 预览右上角的错误数弹出的错误列表。
     LatexProblems,
-    /// 状态栏中的语言服务器菜单。
-    Lsp(DocumentId),
     /// 光标处的代码操作菜单。
     LspActions,
     /// 终端面板标签栏上的运行配置列表。

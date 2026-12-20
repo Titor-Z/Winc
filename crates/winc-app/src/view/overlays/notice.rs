@@ -1,9 +1,9 @@
-//! 编辑区右上角的提示条。
+//! 窗口右下角的提示条。
 
 use super::*;
 use crate::app::NoticeButton;
 
-/// 绘制提示 `notice`：靠在所在区域（[`App::overlay_area`]）的右侧，上边位于 `top`。
+/// 绘制提示 `notice`：靠在窗口右下角（[`App::notice_area`]）的右侧，底边位于 `bottom`。
 ///
 /// 配置问题和服务器故障的说明按可用宽度换行，其他过长的说明从中间截短。
 /// 正在进行的操作显示转动的图标和取消按钮。
@@ -11,10 +11,10 @@ pub(super) fn draw_notice(
     app: &App,
     frame: &mut Frame<'_>,
     notice: &Notice,
-    top: f32,
+    bottom: f32,
 ) -> NoticeHit {
     let p = &*app.palette;
-    let area = app.overlay_area();
+    let area = app.notice_area();
     let (size, small) = (app.fonts.ui, app.fonts.ui_small);
     let label = notice.action.as_ref().map(NoticeAction::label);
     let secondary = notice
@@ -61,7 +61,12 @@ pub(super) fn draw_notice(
     let line_small = (small * LINE_HEIGHT_RATIO).round();
     let detail_h = count as f32 * line_small;
     let x = area.right() - NOTICE_MARGIN - width;
-    let rect = Rect::new(x, top.round(), width, NOTICE_H + detail_h);
+    let rect = Rect::new(
+        x,
+        (bottom - NOTICE_H - detail_h).round(),
+        width,
+        NOTICE_H + detail_h,
+    );
     let line_h = (size * LINE_HEIGHT_RATIO).round();
     let message_row = Rect::new(rect.x, rect.y + (NOTICE_H - line_h) / 2.0, rect.w, line_h);
 

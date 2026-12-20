@@ -277,7 +277,7 @@ impl App {
             SelectAll
                 if matches!(
                     self.focus,
-                    Focus::Outline | Focus::Problems | Focus::Settings
+                    Focus::Outline | Focus::Problems | Focus::Output | Focus::Settings
                 ) => {}
             SelectAll if self.markdown_focused() => self.markdown_select_all(),
             SelectAll if self.table_focused() => self.table_select_all(),

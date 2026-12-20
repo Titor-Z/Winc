@@ -188,13 +188,6 @@ fn the_more_menu_groups_rare_commands_and_the_commit_menu_keeps_amend_and_undo()
             winc_i18n::t!("menu-commit-view"),
         ]
     );
-    assert!(
-        !entries
-            .iter()
-            .any(|entry| matches!(entry, MenuEntry::Item(MenuCommand::CommitRun, _))),
-        "「提交」子菜单不应再出现在「⋯」中"
-    );
-
     let dropdown = app.commit_button_menu();
     assert!(
         dropdown

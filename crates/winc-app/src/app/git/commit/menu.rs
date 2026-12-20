@@ -324,7 +324,6 @@ impl App {
             // 中止和跳过都会丢弃内容：从菜单里选也先确认，与说明条上的「中止」按钮相同。
             MenuCommand::GitAbort => self.confirm_abort(),
             MenuCommand::GitSkip => self.confirm_skip(),
-            MenuCommand::CommitRun => self.git_commit(),
             MenuCommand::CommitPush
             | MenuCommand::CommitSync
             | MenuCommand::CommitAmend

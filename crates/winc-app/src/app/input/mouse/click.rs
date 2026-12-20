@@ -587,6 +587,7 @@ impl App {
             Target::Problems(target) => {
                 self.click_problems(&target, x, y);
             }
+            Target::Output => self.set_focus(Focus::Output),
             Target::Prompt => {
                 let focus = if self.field_at(x, y) == Some(Focus::TabRename) {
                     Focus::TabRename
@@ -875,9 +876,10 @@ impl App {
                             moving: false,
                         };
                     }
-                    HeaderHit::AuxClose(tab) => self.close_aux_tab(tab),
                     HeaderHit::OutlineFold => self.fold_all_outline(),
                     HeaderHit::SearchDialog => self.open_search_dialog_with(None),
+                    HeaderHit::OutputSelect => self.open_output_channel_menu(),
+                    HeaderHit::OutputClear => self.clear_output_channel(),
                     // 双击标签重命名。
                     HeaderHit::Tab(i) if self.click_count(x, y) == 2 => {
                         self.activate_terminal_tab(i);
@@ -900,7 +902,6 @@ impl App {
                     HeaderHit::Restart => self.request_terminal_restart(),
                     HeaderHit::Maximize => self.toggle_terminal_maximized(),
                     HeaderHit::Split => self.split_terminal(),
-                    HeaderHit::Hide => self.collapse_terminal_dock(),
                     HeaderHit::Panel => self.move_terminal_to_panel(),
                     HeaderHit::Run(_) | HeaderHit::Find(_) => {}
                 }

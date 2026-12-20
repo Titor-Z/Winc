@@ -319,6 +319,15 @@ impl Layout {
         self.picker = Rect::new(x, top + 8.0, w, h);
     }
 
+    /// 将最近的提示面板放在窗口右下角、状态栏上方，右边和下边各留 8 逻辑像素。
+    pub(crate) fn place_notice_picker(&mut self, rows: usize) {
+        let w = PICKER_WIDTH.min(self.window.w - 48.0).max(0.0);
+        let h = BAR_HEIGHT + rows as f32 * PICKER_ROW + 2.0 * PICKER_PAD;
+        let x = (self.window.right() - 8.0 - w).round();
+        let y = (self.status.y - 8.0 - h).round().max(self.window.y + 8.0);
+        self.picker = Rect::new(x, y, w, h);
+    }
+
     /// 返回查找条中各部件的位置（见 [`SearchParts`]）。
     pub fn search_parts(&self) -> SearchParts {
         SearchParts::new(self.search, self.search_find_h)

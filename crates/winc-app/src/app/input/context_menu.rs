@@ -475,10 +475,6 @@ pub enum MenuCommand {
     SplitPreviewPosition(winc_config::SplitPosition),
     /// 设置中「标签页关闭按钮位置」菜单的一项。
     TabClosePosition(winc_config::TabCloseButtonPosition),
-    /// 大纲标题行、大纲标签菜单中的一项：把大纲移到文件树下方或某个辅助栏。
-    MoveOutline(winc_config::OutlinePosition),
-    /// 辅助标签菜单中的一项：把这个辅助标签移到右侧（`true`）或下方的辅助栏。
-    MoveAuxTabs(bool),
     /// 视图标签菜单中的一项：把视图移到左侧栏、右侧栏或文件树下方。
     MoveView(
         crate::app::AuxTab,
@@ -497,6 +493,8 @@ pub enum MenuCommand {
     /// 设置中终端「终端外观」菜单的一项，参数为
     /// [`ThemeChoice::ALL`](winc_config::ThemeChoice::ALL) 中的序号（从 0 起）。
     TerminalTheme(usize),
+    /// 输出面板频道选择菜单的一项，参数为 `OutputLog::channels` 中的下标。
+    OutputChannel(usize),
     /// 状态栏当前文件大纲菜单的一项，参数为 `OutlineState::items` 中的下标。
     OutlineItem(usize),
     /// 状态栏当前文件大纲菜单为空时的禁用说明项。
@@ -706,8 +704,6 @@ pub enum MenuCommand {
     GitDropAllStashes,
     /// 提交视图的「⋯」里的一条 Git 命令：与命令面板中的同名命令相同，标题去掉前面的「Git：」。
     GitAction(Action),
-    /// 提交视图的「⋯」：提交，与提交按钮相同。
-    CommitRun,
     /// 提交视图的「⋯」：放弃全部已跟踪文件的更改（先确认）。
     CommitDiscardAll,
     /// 提交视图：新建自定义变更列表。
