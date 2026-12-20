@@ -31,7 +31,7 @@
 - 时间：2026-12-20 01:59
 - 议题：建立自维护项目的进度、讨论、认知与发布文档体系
 - 结论与知识点：
-  - 项目基于上游 Winc 代码库，后续由本地团队自行维护，改动不合并回上游仓库。
+  - 项目基于上游 Ecode 代码库，后续由本地团队自行维护，改动不合并回上游仓库。
   - 在根目录重写 `AGENTS.md`，包含进度看板、讨论记录规则、认知修正规则、开发规范、Number 规则、开发流程与发布约定。
   - 进度看板分为计划中、已完成、已发布三个状态；任务字段固定为 `todoID`、`todoName`、`TodoContent`、`TaolunID`。
   - 讨论记录写入 `docs/Taolun.md`，认知修正写入 `docs/Cognition.md`，版本更新记录写入 `docs/Release.md`，`CHANGELOG.md` 仅保留最新版本发布内容。
@@ -101,7 +101,7 @@
 - 议题：为三平台 Release 构建并发布二进制安装包
 - 结论与知识点：
   - Release 需要提供 Linux、macOS、Windows 三个平台可直接安装的二进制安装包，不能只提供 GitHub 自动生成的源码压缩包。
-  - 发布工作流已适配自有仓库 `Titor-Z/Winc`，使用公开仓库的 `GITHUB_TOKEN` 与仓库 Secret 签名更新源，不依赖上游发布环境审批。
+  - 发布工作流已适配自有仓库 `Titor-Z/Ecode`，使用公开仓库的 `GITHUB_TOKEN` 与仓库 Secret 签名更新源，不依赖上游发布环境审批。
   - 六个目标分别构建：macOS arm64/x64 产出 `.dmg`，Linux x64/arm64 产出 `.AppImage`、`.deb`、`.rpm` 与 Arch 包，Windows x64/arm64 产出 NSIS 安装器 `.exe`、`.msi` 与便携包；同时上传更新源 appcast、远程服务二进制与 `SHA256SUMS`。
   - macOS x64 使用 GitHub 的 arm64 `macos-26` 运行器交叉编译 `x86_64-apple-darwin`，解决 x64 运行器不可用的问题。
   - Windows 测试编译失败原因：`snapshot/workspace/views.rs` 中依赖 `snapshot::git` 与 `snapshot::terminal` 辅助函数的测试未按 Unix 平台门控，而这两个测试模块仅在 `cfg(unix)` 启用；为相关测试补充 `#[cfg(unix)]` 后，Windows 任务编译与打包通过。
@@ -160,3 +160,13 @@
   - 清理全部编译 warning：删除无调用的死代码与枚举项，把输出模型接入真实来源，保持 `cargo check` 与 `cargo build` 零 warning。
   - 通知提示浮层移至窗口右下角、状态栏上方堆叠，位置浮窗筛选时不再播放高度动画。
 - TodoIDS: [TD88CF77B7-797B-454D-AD9E-B0A038FEA39A, TDB209BC98-7A19-4808-A622-9E9167D38037]
+
+## TL20261221T041035
+
+- 时间：2026-12-21 04:10
+- 议题：全面更名为 ecode 并替换品牌图标体系
+- 结论与知识点：
+  - 项目基于上游 Ecode 继续定制，按自维护项目要求全量更名为 ecode：产品名、可执行文件、CLI、Rust crate、配置与缓存目录、项目文件扩展、URL scheme、环境变量、远程服务目录、安装包与发布产物统一改为 ecode。
+  - 原系统自带的全部应用图标款式删除，设置中的默认应用图标与安装包图标统一替换为品牌 v6 的 `ecode-icon-v6.svg`。
+  - 启动与关于页图标逐层动画按新图标资源适配，保持渲染与测试通过。
+- TodoIDS: [TD6A003BD1-0F86-4214-BE44-93FA69BA0C75]

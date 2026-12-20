@@ -5,77 +5,77 @@
 
 ## 绘制时临时换入布局字段只能作为绘制内部实现
 
-- 技术方向：Rust，自绘桌面 UI（winc-app / cpui_render）
+- 技术方向：Rust，自绘桌面 UI（ecode-app / cpui_render）
 - 版本号：Rust 1.99.1（测试构建），1.97.1（rustfmt）
 - 认知纠正：`with_dock_sidebar_layout` 在绘制或指针事件期间把右侧/底部侧栏几何临时换入 `layout.sidebar`。任何在换入范围外执行的逻辑（选择器布局、悬停提示、刷新判断等）读取 `layout.sidebar` 或依赖 `sidebar_is_right/sidebar_is_bottom` 的几何函数时，都会拿到左侧栏几何。正确做法是在 `relayout()` 中把规范几何存入 `Layout` 独立字段（如 `commit_panel`），绘制、输入、提示、选择器统一读取规范字段，不依赖临时换入状态。
 - TaolunID：TL20261220T012600
 
 ## 停靠栏命中数据必须按区域隔离
 
-- 技术方向：Rust，winc-app 鼠标命中系统
+- 技术方向：Rust，ecode-app 鼠标命中系统
 - 版本号：Rust 1.99.1
 - 认知纠正：`panel_bar`、终端标签等命中数据曾使用全局共用 `Vec`，并且 `terminal_group_at` 遇到有辅助视图的停靠栏直接返回空，导致右侧栏激活时底部终端按钮不可点击。命中数据应按 `Dock` 分栏保存，坐标查询只跳过当前显示辅助视图的那个停靠栏，继续检查另一栏；跨区域状态不可共用同一份命中列表。
 - TaolunID：TL20261220T012600
 
 ## Git 历史不是侧栏内容视图
 
-- 技术方向：Rust，winc-app 视图停靠体系
+- 技术方向：Rust，ecode-app 视图停靠体系
 - 版本号：Rust 1.99.1
 - 认知纠正：`AuxTab::GitHistory` 曾因 `sidebar_view()` 返回 `Some(SidebarView::GitHistory)` 被 `draw_docked_view`、`place_dock_sidebar` 当作文件树/搜索/提交式侧栏内容绘制，且从左侧移到停靠栏时未清理左侧视图列表；同时 `log_area()` 重复扣除 `PANEL_HEADER` 偏移。修复方式是将 Git 历史从侧栏内容绘制路径剥离，由独立面板绘制函数负责，移动时同步清理左侧视图，几何按实际停靠卡片计算。
 - TaolunID：TL20261220T012600
 
 ## 停靠视图区只保留一行面板栏
 
-- 技术方向：Rust，winc-app 面板绘制
+- 技术方向：Rust，ecode-app 面板绘制
 - 版本号：Rust 1.99.1
 - 认知纠正：底部与右侧停靠视图区不再为 Git 历史或终端单独绘制第二行标题栏。顶部唯一一行左侧为视图胶囊组，右侧为当前视图的动态操作区；终端的标签、`+`、shell 下拉、运行配置和 Git 历史的日志标签都整合在该行。终端存在多栏时各栏仍保留自己的标签栏以支持多栏操作。
 - TaolunID：TL20261219T230000
 
 ## 可见性判断要区分当前区域与全局
 
-- 技术方向：Rust，winc-app 停靠视图交互
+- 技术方向：Rust，ecode-app 停靠视图交互
 - 版本号：Rust 1.99.1
 - 认知纠正：提交视图支持停靠到底部和右侧后，`commit_shown()` 被改为读取规范几何、表示“提交视图在任意位置可见”，但左侧栏的 `panel_hover_at` 与 `click_panel` 仍把它当作“当前侧栏区域正在显示提交视图”。左侧显示文件视图而提交视图在右侧或底部时，文件树命中被提交分支吞掉，表现为文件列表无法点击。正确做法是拆成 `commit_visible()`（全局可见，用于刷新、动画、溢出、拖动、命令）与 `commit_shown()`（当前区域显示，用于悬停、点击、滚动判定、右键目标）；区域交互判断不能直接复用全局可见性。
 - TaolunID：TL20261220T020604
 
 ## Git 历史视图存在不等于日志已打开
 
-- 技术方向：Rust，winc-app Git 历史视图
+- 技术方向：Rust，ecode-app Git 历史视图
 - 版本号：Rust 1.99.1
 - 认知纠正：停靠会话可以只保存 `gitHistory` 视图胶囊而不恢复日志文档。点击胶囊时若只设置 `git.panel.open = true` 并执行 `reveal_git_history_view()`，日志为空会使 `place_git_panel()` 返回空几何，底部看起来没有显示。统一入口必须先确保存在日志文档（为空时调用 `git_show_log()`），再显示对应停靠栏。
 - TaolunID：TL20261220T022412
 
 ## 移到编辑区按钮会移除当前停靠胶囊
 
-- 技术方向：Rust，winc-app 停靠视图与终端面板
+- 技术方向：Rust，ecode-app 停靠视图与终端面板
 - 版本号：Rust 1.99.1
 - 认知纠正：Git 日志「移至编辑区」与终端「将终端移到编辑区」按钮会把当前视图整体移出停靠栏，导致当前胶囊消失，容易被误认为界面 Bug。两个按钮已从动态工具栏与终端标题栏删除，保留命令与菜单入口。删除界面按钮时需同步清理枚举成员、命中分支、绘制分支、悬停提示、测试断言以及只被该按钮使用的图标函数，避免残留不可达命中或 dead_code 警告。
 - TaolunID：TL20261220T022920
 
 ## 状态栏两端按钮的布局与命中
 
-- 技术方向：Rust，winc-app 状态栏绘制
+- 技术方向：Rust，ecode-app 状态栏绘制
 - 版本号：Rust 1.99.1
 - 认知纠正：状态栏右侧按钮按绘制顺序从右向左排布，先绘制的按钮占据最右端；删除 Git 面板开关后，通知按钮最先绘制以固定在最右侧。左侧内容必须把 SSH 图标槽计入起点与宽度预算，不能直接沿用 `bar.x + 14.0`。状态栏与设置导航共用 `icons::remote`，SSH 图标改为 VS Code 风格 `><` 远端连接指示符；删除状态栏按钮时同步移除 `StatusItem` 成员、悬停提示、点击分支、模块出现动画和对应截图步骤。
 - TaolunID：TL20261220T022412
 
 ## 右侧与底部视图各自绘制并各自保存活动视图
 
-- 技术方向：Rust，winc-app 停靠视图区
+- 技术方向：Rust，ecode-app 停靠视图区
 - 版本号：Rust 1.99.1
 - 认知纠正：`active_right_view()` 在右侧面板收起后仍返回上次保存的活动视图；侧栏样式视图绘制如果“右侧优先”只选一个停靠栏，右侧收起的活动视图会挡住底部正在显示的搜索等视图，两侧同时显示时也只能画出一侧。判断“是否正在显示”必须用带面板可见性的 `shown_aux_tab_in(dock)`，不能用只读取保存状态的 `active_aux_tab_in(dock)`；绘制时分别遍历右侧和底部，按各自 `with_dock_sidebar_layout` 几何绘制，互相不覆盖。
 - TaolunID：TL20261220T024323
 
 ## 停靠面板栏的右键目标要查 panel_bar
 
-- 技术方向：Rust，winc-app 右键菜单命中
+- 技术方向：Rust，ecode-app 右键菜单命中
 - 版本号：Rust 1.99.1
 - 认知纠正：右侧和底部停靠栏的视图胶囊、终端胶囊与操作按钮命中保存在 `hits.panel_bar`，不是终端标签栏的 `terminal_hits_at`。右键目标解析只查后者时，右侧和底部的视图胶囊无法弹出移动菜单；左侧视图标签走 `sidebar_tabs()` 路径，因此只有左侧正常。统一先查 `panel_bar` 再查终端标签命中，可覆盖辅助视图胶囊与终端胶囊/标签；终端胶囊右键映射为该停靠栏活动终端标签的菜单。
 - TaolunID：TL20261220T024737
 
 ## CI 平台测试要按模块可用性门控
 
-- 技术方向：Rust，winc-app CI 与测试门控
+- 技术方向：Rust，ecode-app CI 与测试门控
 - 版本号：Rust 1.99.1
 - 认知纠正：`snapshot::git` 与 `snapshot::terminal` 测试模块仅在 `cfg(unix)` 下编译，但 `snapshot/workspace/views.rs` 中调用 `make_repo`、`show_terminal` 的测试未加平台门控。Linux 与 macOS 编译测试通过，Windows 在 `cargo test` 编译测试库时报函数不存在，导致发布工作流失败。跨平台项目所有依赖 Unix 专用测试模块的用例必须同步添加 `#[cfg(unix)]`，并在 CI 覆盖 Windows 目标的测试编译。
 - TaolunID：TL20261220T045026
@@ -89,21 +89,21 @@
 
 ## Windows 顶栏内的右侧停靠面板必须划为客户区
 
-- 技术方向：Rust，winc-app Windows 窗口命中测试
+- 技术方向：Rust，ecode-app Windows 窗口命中测试
 - 版本号：Rust 1.99.1
 - 认知纠正：右侧停靠面板卡片从顶栏同一行开始，标题行中的视图胶囊、终端标签与动态工具栏按钮位于 `TOP_BAR_END` 以内。Windows 的 `WM_NCHITTEST` 将顶栏高度内不在 `App::caption_controls()` 列出的区域返回 `HTCAPTION`，由系统接管为标题栏操作，表现为胶囊无法点击、拖动或右键；只有加入客户区矩形后应用才能收到鼠标事件。新增位于顶栏行的停靠栏、工具栏或控件时，必须同步纳入 `caption_controls()` 并补充命中测试。
 - TaolunID：TL20261220T202657
 
 ## 停靠视图控件不得自造第二行栏
 
-- 技术方向：Rust，winc-app 停靠视图区
+- 技术方向：Rust，ecode-app 停靠视图区
 - 版本号：Rust 1.99.1
 - 认知纠正：停靠视图的当前视图操作与切换控件必须放在既有停靠顶栏的动态区，并复用设计规范中的控件样式（Choice 下拉值 150×28、悬停 hover 底、当前值加 `up_down` 箭头），不得在视图内容区另造一行胶囊按钮。频道下拉菜单在 macOS 默认走系统菜单，位置与样式不受控；需要设计语言的弹窗效果时把该 `MenuTarget` 加入 `use_popup` 条件，走窗口内自绘 `PopupMenu`，并从 `right_aligned` 列表移除使其左对齐在控件下方展开；菜单最小宽度与控件同宽。
 - TaolunID：TL20261221T034929
 
 ## 输出面板与问题面板职责分离
 
-- 技术方向：Rust，winc-app 输出模型
+- 技术方向：Rust，ecode-app 输出模型
 - 版本号：Rust 1.99.1
 - 认知纠正：问题面板是诊断集合，按文件分组、可跳转、实时增删；输出面板是按频道的只追加日志流，只提供频道切换、清空、筛选与滚动跟随。频道自带格式属性：日志格式只存时间戳、级别与消息，绘制时统一拼前缀；纯文本格式原样保存来源行。来源接入时分别写入对应频道，不能再按来源各自开只读标签代替面板。
 - TaolunID：TL20261221T034929

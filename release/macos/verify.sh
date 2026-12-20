@@ -99,7 +99,7 @@ verify_app() {
   done
 
   # The app itself and the terminal helper (the terminal helper).
-  for binary in "$app/Contents/MacOS/$executable" "$app/Contents/MacOS/winc-pty"; do
+  for binary in "$app/Contents/MacOS/$executable" "$app/Contents/MacOS/ecode-pty"; do
     [[ -f "$binary" ]] || fail "$binary is missing"
     archs="$(lipo -archs "$binary" 2>/dev/null)" || fail "$binary is not a Mach-O executable"
     [[ "$archs" == "$arch" ]] || fail "$binary is built for '$archs', expected $arch"
@@ -109,9 +109,9 @@ verify_app() {
     echo "  $(basename "$binary"): $archs, macOS $minos+"
   done
 
-  # The remote servers are not in the app: it records them (WINC_REMOTE_SERVERS) and downloads
+  # The remote servers are not in the app: it records them (ECODE_REMOTE_SERVERS) and downloads
   # the one an SSH host needs.
-  ! compgen -G "$app/Contents/Resources/winc-server-*" >/dev/null \
+  ! compgen -G "$app/Contents/Resources/ecode-server-*" >/dev/null \
     || fail "the app carries remote servers"
   LC_ALL=C grep -aqE 'Linux-x86_64:[0-9]+:[0-9a-f]{64}' "$app/Contents/MacOS/$executable" \
     || fail "the app does not record the remote servers"

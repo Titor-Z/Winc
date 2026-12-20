@@ -1,0 +1,15 @@
+# Nemo action, installed to /usr/share/nemo/actions. Applies to the empty space of the folder being
+# viewed; %P is that folder.
+[Nemo Action]
+Name=Open in Ecode
+Name[zh_CN]=在 Ecode 中打开
+Name[zh_TW]=在 Ecode 中開啟
+Name[zh_HK]=在 Ecode 中開啟
+Comment=Open this folder in Ecode
+Comment[zh_CN]=在 Ecode 中打开当前文件夹
+Comment[zh_TW]=在 Ecode 中開啟目前資料夾
+Comment[zh_HK]=在 Ecode 中開啟目前資料夾
+Exec=ecode %P
+Icon-Name=ecode
+Selection=none
+Extensions=any;

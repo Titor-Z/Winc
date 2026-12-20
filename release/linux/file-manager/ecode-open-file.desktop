@@ -1,0 +1,15 @@
+# Dolphin service menu, installed to /usr/share/kio/servicemenus. Text files only: most code and
+# configuration types are subclasses of text/plain, and service menus match subclasses.
+[Desktop Entry]
+Type=Service
+MimeType=text/plain;
+Actions=openWithEcode;
+X-KDE-Priority=TopLevel
+
+[Desktop Action openWithEcode]
+Name=Open with Ecode
+Name[zh_CN]=通过 Ecode 打开
+Name[zh_TW]=透過 Ecode 開啟
+Name[zh_HK]=透過 Ecode 開啟
+Icon=ecode
+Exec=ecode %F

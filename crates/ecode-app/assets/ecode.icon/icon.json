@@ -1,0 +1,17 @@
+{
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "image-name" : "ecode.svg",
+          "name" : "ecode"
+        }
+      ],
+      "name" : "ecode"
+    }
+  ],
+  "supported-platforms" : {
+    "circles" : [ "watchOS" ],
+    "squares" : "shared"
+  }
+}

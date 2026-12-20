@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Ecode
+Comment=Open ecode:// links in Ecode
+Exec=ecode %u
+Icon=ecode
+Type=Application
+NoDisplay=true
+Terminal=false
+MimeType=x-scheme-handler/ecode;

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Ecode's project file type, installed to /usr/share/mime/packages so that file managers open
+     .ecode-project files with Ecode (ecode.desktop lists the type) and show its document icon,
+     installed as hicolor/scalable/mimetypes/application-x-ecode-project.svg. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-ecode-project">
+    <comment>Ecode project</comment>
+    <comment xml:lang="zh_CN">Ecode 项目</comment>
+    <sub-class-of type="application/json"/>
+    <icon name="application-x-ecode-project"/>
+    <glob pattern="*.ecode-project"/>
+  </mime-type>
+</mime-info>

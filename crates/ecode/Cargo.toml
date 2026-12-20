@@ -1,0 +1,15 @@
+[package]
+name = "ecode"
+description = "ecode 可执行文件的入口，程序的实现在 ecode-app 中。"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+ecode-app.workspace = true
+
+[lints]
+workspace = true

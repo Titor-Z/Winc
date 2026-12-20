@@ -14,23 +14,23 @@ workdir="$(mktemp -d)"
 trap 'rm -rf -- "$workdir"' EXIT
 files="$workdir/files"
 mkdir -p "$files"
-install -m755 "$release_dir/winc" "$release_dir/winc-pty" -t "$files"
-install -m644 release/linux/winc.desktop release/linux/winc-url-handler.desktop release/linux/winc.xml \
-  crates/winc-app/assets/file-icons/project.svg "$release_dir/bundle/icons/winc.png" LICENSE NOTICE \
+install -m755 "$release_dir/ecode" "$release_dir/ecode-pty" -t "$files"
+install -m644 release/linux/ecode.desktop release/linux/ecode-url-handler.desktop release/linux/ecode.xml \
+  crates/ecode-app/assets/file-icons/project.svg "$release_dir/bundle/icons/ecode.png" LICENSE NOTICE \
   -t "$files"
 install -m644 release/linux/file-manager/* -t "$files"
-install -m644 release/linux/rpm/winc.spec -t "$workdir"
+install -m644 release/linux/rpm/ecode.spec -t "$workdir"
 
 # Fedora's base image has no rpmbuild; it is installed in a throwaway container that only packages
 # the files above. The build tree stays in the container; only the RPM is handed back, owned by the
 # runner's user.
 image=fedora:42
-package="Winc-$version-$platform.rpm"
+package="Ecode-$version-$platform.rpm"
 docker run --rm --volume "$workdir:/work" "$image" bash -euc '
   dnf -y -q install rpm-build >/dev/null
-  rpmbuild -bb --define "_topdir /tmp/rpmbuild" --define "winc_version $1" \
-    --define "winc_files /work/files" /work/winc.spec
-  built=(/tmp/rpmbuild/RPMS/"$4"/winc-*.rpm)
+  rpmbuild -bb --define "_topdir /tmp/rpmbuild" --define "ecode_version $1" \
+    --define "ecode_files /work/files" /work/ecode.spec
+  built=(/tmp/rpmbuild/RPMS/"$4"/ecode-*.rpm)
   ((${#built[@]} == 1)) || { echo "expected one RPM, found ${#built[@]}" >&2; exit 1; }
   cp "${built[0]}" "/work/$3"
   chown "$2" "/work/$3"
@@ -39,15 +39,15 @@ docker run --rm --volume "$workdir:/work" "$image" bash -euc '
 for system in "$image" almalinux:8; do
   docker run --rm --volume "$workdir:/work:ro" "$system" bash -euc '
     dnf -y -q install "/work/$1" >/dev/null
-    test "$(rpm -q --qf "%{VERSION}" winc)" = "$2"
-    test "$(winc --version)" = "winc $3"
-    test -x /usr/bin/winc-pty
-    test -f /usr/share/kio/servicemenus/winc-open-folder.desktop
-    grep -qx "MimeType=x-scheme-handler/winc;" /usr/share/applications/winc-url-handler.desktop
-    test -f /usr/share/mime/packages/winc.xml
-    test -f /usr/share/icons/hicolor/scalable/mimetypes/application-x-winc-project.svg
-    test -f /usr/share/nemo/actions/winc-open-current-folder.nemo_action
-    test -f /usr/share/licenses/winc/LICENSE
+    test "$(rpm -q --qf "%{VERSION}" ecode)" = "$2"
+    test "$(ecode --version)" = "ecode $3"
+    test -x /usr/bin/ecode-pty
+    test -f /usr/share/kio/servicemenus/ecode-open-folder.desktop
+    grep -qx "MimeType=x-scheme-handler/ecode;" /usr/share/applications/ecode-url-handler.desktop
+    test -f /usr/share/mime/packages/ecode.xml
+    test -f /usr/share/icons/hicolor/scalable/mimetypes/application-x-ecode-project.svg
+    test -f /usr/share/nemo/actions/ecode-open-current-folder.nemo_action
+    test -f /usr/share/licenses/ecode/LICENSE
   ' bash "$package" "$rpm_version" "$version"
 done
 

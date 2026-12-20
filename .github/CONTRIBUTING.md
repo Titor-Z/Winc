@@ -1,6 +1,6 @@
-# Contributing to winc
+# Contributing to ecode
 
-Thank you for helping improve winc. This guide explains how to propose a change and what a pull
+Thank you for helping improve ecode. This guide explains how to propose a change and what a pull
 request needs before it can be merged.
 
 ## Before You Start
@@ -9,21 +9,21 @@ request needs before it can be merged.
 - Every pull request resolves an issue. If there is none yet, open one first; for a larger change,
   such as a new feature, a new module, or a change to the rendering pipeline, discuss it there
   before writing code.
-- Report security problems privately as described in [SECURITY.md](https://github.com/DEEIX-AI/Winc/blob/HEAD/.github/SECURITY.md), not in a public
+- Report security problems privately as described in [SECURITY.md](https://github.com/DEEIX-AI/Ecode/blob/HEAD/.github/SECURITY.md), not in a public
   issue.
-- Read and sign the [Contributor License Agreement](https://github.com/DEEIX-AI/Winc/blob/HEAD/.github/CLA.md). On your first pull request, a bot asks
+- Read and sign the [Contributor License Agreement](https://github.com/DEEIX-AI/Ecode/blob/HEAD/.github/CLA.md). On your first pull request, a bot asks
   you to sign it by commenting on the pull request.
 
 ## Issues
 
-Open issues from the [issue forms](https://github.com/DEEIX-AI/Winc/issues/new/choose), also when
+Open issues from the [issue forms](https://github.com/DEEIX-AI/Ecode/issues/new/choose), also when
 writing them with a tool, and keep the headings: the forms set the issue type, and a workflow labels
 each issue by its answers. An issue written without a form is marked `status: needs template` until
 it is edited to follow one.
 
 | Label | Meaning |
 | --- | --- |
-| `area: …` | The part of winc concerned, from the Area field |
+| `area: …` | The part of ecode concerned, from the Area field |
 | `platform: …`, `arch: …` | The system and processor, from the Platform field |
 | `status: needs template` | Not written with a form; cleared once it is edited to follow one |
 | `status: needs info` | Waiting for the author; closed after 14 days without a reply and reopened when the author replies |
@@ -45,7 +45,7 @@ The labels are defined in [labels.json](labels.json).
 
 ## Setting Up
 
-winc builds with Rust 1.99.1; `rust-toolchain.toml` selects the toolchain and installs rustfmt and
+ecode builds with Rust 1.99.1; `rust-toolchain.toml` selects the toolchain and installs rustfmt and
 clippy.
 
 ```bash
@@ -96,11 +96,11 @@ include the results in the pull request.
   - **Cleanup:** delete throwaway tests before committing. Remove tests that a change makes
     obsolete. Ask before deleting or weakening a test that still applies.
 - Follow the structure of the surrounding code: put logic in the crate that owns it (see the crate
-  table in the [README](https://github.com/DEEIX-AI/Winc/blob/HEAD/README.md)), and keep platform-specific code behind the existing platform
+  table in the [README](https://github.com/DEEIX-AI/Ecode/blob/HEAD/README.md)), and keep platform-specific code behind the existing platform
   modules.
-- Avoid new dependencies unless they are clearly needed. winc keeps its binary small and its startup
+- Avoid new dependencies unless they are clearly needed. ecode keeps its binary small and its startup
   fast, so every dependency is weighed against that.
-- Interface strings live in the Fluent bundles of `winc-i18n`. Add new strings in English
+- Interface strings live in the Fluent bundles of `ecode-i18n`. Add new strings in English
   (`en-US`), Simplified Chinese (`zh-CN`) and Traditional Chinese (`zh-Hant`).
 - Write comments in a formal, neutral style, wrapped at 100 columns. Describe what the code does and
   why, not how it changed over time.
@@ -158,5 +158,5 @@ it when it is ready; it is closed again if it stays a draft for another 7 days.
 
 ## License
 
-By contributing, you agree to the [Contributor License Agreement](https://github.com/DEEIX-AI/Winc/blob/HEAD/.github/CLA.md), and your contributions
-are licensed under the [GNU General Public License, version 3 or later](https://github.com/DEEIX-AI/Winc/blob/HEAD/LICENSE).
+By contributing, you agree to the [Contributor License Agreement](https://github.com/DEEIX-AI/Ecode/blob/HEAD/.github/CLA.md), and your contributions
+are licensed under the [GNU General Public License, version 3 or later](https://github.com/DEEIX-AI/Ecode/blob/HEAD/LICENSE).

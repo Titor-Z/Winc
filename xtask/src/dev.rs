@@ -23,78 +23,78 @@ struct Member {
 
 /// 各 crate 允许依赖的 workspace 内的包；未列出的 crate 不允许依赖任何内部包。
 ///
-/// 依赖只能指向更底层的 crate：`winc-backend`、`winc-emoji` 不依赖任何内部包，`winc-core` 只依赖
-/// `winc-emoji`；`winc-editor` 不依赖窗口与渲染，只有 `winc-app` 同时依赖编辑器与渲染层
+/// 依赖只能指向更底层的 crate：`ecode-backend`、`ecode-emoji` 不依赖任何内部包，`ecode-core` 只依赖
+/// `ecode-emoji`；`ecode-editor` 不依赖窗口与渲染，只有 `ecode-app` 同时依赖编辑器与渲染层
 /// （`cpui-render`，不是内部包）。
 /// 新增内部依赖时必须在此登记。
 const LAYERS: &[(&str, &[&str])] = &[
-    ("winc", &["winc-app"]),
+    ("ecode", &["ecode-app"]),
     (
-        "winc-app",
+        "ecode-app",
         &[
-            "winc-backend",
-            "winc-config",
-            "winc-core",
-            "winc-editor",
-            "winc-emoji",
-            "winc-i18n",
-            "winc-lsp",
-            "winc-preview",
-            "winc-pty",
-            "winc-search",
-            "winc-syntax",
-            "winc-typeset",
-            "winc-version",
-            "winc-vim",
+            "ecode-backend",
+            "ecode-config",
+            "ecode-core",
+            "ecode-editor",
+            "ecode-emoji",
+            "ecode-i18n",
+            "ecode-lsp",
+            "ecode-preview",
+            "ecode-pty",
+            "ecode-search",
+            "ecode-syntax",
+            "ecode-typeset",
+            "ecode-version",
+            "ecode-vim",
         ],
     ),
     (
-        "winc-editor",
+        "ecode-editor",
         &[
-            "winc-backend",
-            "winc-config",
-            "winc-core",
-            "winc-i18n",
+            "ecode-backend",
+            "ecode-config",
+            "ecode-core",
+            "ecode-i18n",
             // 编辑器使用协议位置、诊断和文档同步类型。
-            "winc-lsp",
-            "winc-preview",
-            "winc-search",
-            "winc-syntax",
+            "ecode-lsp",
+            "ecode-preview",
+            "ecode-search",
+            "ecode-syntax",
         ],
     ),
-    // `winc-typeset` 用 `winc-core` 判断哪些文字需要整形，与编辑区相同。
+    // `ecode-typeset` 用 `ecode-core` 判断哪些文字需要整形，与编辑区相同。
     (
-        "winc-typeset",
+        "ecode-typeset",
         &[
-            "winc-core",
-            "winc-emoji",
-            "winc-i18n",
-            "winc-preview",
-            "winc-syntax",
+            "ecode-core",
+            "ecode-emoji",
+            "ecode-i18n",
+            "ecode-preview",
+            "ecode-syntax",
         ],
     ),
-    ("winc-config", &["winc-backend", "winc-i18n", "winc-syntax"]),
-    ("winc-preview", &["winc-backend", "winc-core", "winc-i18n"]),
-    ("winc-syntax", &["winc-core"]),
-    ("winc-vim", &["winc-core"]),
-    ("winc-pty", &["winc-emoji", "winc-version"]),
-    ("winc-core", &["winc-emoji"]),
-    ("winc-search", &["winc-backend", "winc-core"]),
+    ("ecode-config", &["ecode-backend", "ecode-i18n", "ecode-syntax"]),
+    ("ecode-preview", &["ecode-backend", "ecode-core", "ecode-i18n"]),
+    ("ecode-syntax", &["ecode-core"]),
+    ("ecode-vim", &["ecode-core"]),
+    ("ecode-pty", &["ecode-emoji", "ecode-version"]),
+    ("ecode-core", &["ecode-emoji"]),
+    ("ecode-search", &["ecode-backend", "ecode-core"]),
     (
-        "winc-server",
-        &["winc-backend", "winc-search", "winc-watch"],
+        "ecode-server",
+        &["ecode-backend", "ecode-search", "ecode-watch"],
     ),
-    // 消息中的路径与服务进程用同一种写法（`host_path`）；`winc-config` 仅测试依赖。
-    ("winc-watch", &["winc-backend", "winc-config"]),
-    // `xtask` 编译语言定义时与 `winc-syntax` 共用规则数据的格式。
+    // 消息中的路径与服务进程用同一种写法（`host_path`）；`ecode-config` 仅测试依赖。
+    ("ecode-watch", &["ecode-backend", "ecode-config"]),
+    // `xtask` 编译语言定义时与 `ecode-syntax` 共用规则数据的格式。
     (
         "xtask",
         &[
-            "winc-config",
-            "winc-preview",
-            "winc-syntax",
-            "winc-version",
-            "winc-vim",
+            "ecode-config",
+            "ecode-preview",
+            "ecode-syntax",
+            "ecode-version",
+            "ecode-vim",
         ],
     ),
 ];
@@ -206,7 +206,7 @@ fn layer_violations(members: &[Member]) -> Vec<String> {
 
 /// 读出 workspace 的成员：`crates/` 下的每个目录和 `xtask`。
 ///
-/// 依赖取每行第一个以 `winc-` 开头、且不同于包自身的标识符；写成 `名字.workspace = true` 或
+/// 依赖取每行第一个以 `ecode-` 开头、且不同于包自身的标识符；写成 `名字.workspace = true` 或
 /// `名字 = …` 都能识别。
 ///
 /// # Errors
@@ -235,7 +235,7 @@ fn members(root: &Path) -> Result<Vec<Member>, String> {
             .lines()
             .filter_map(|l| {
                 let key = l.split(['=', '.', ' ']).next()?.trim();
-                (key.starts_with("winc-") && key != name).then(|| key.to_owned())
+                (key.starts_with("ecode-") && key != name).then(|| key.to_owned())
             })
             .collect();
         members.push(Member { name, dir, deps });
@@ -447,7 +447,7 @@ pub fn tidy() -> Result<(), String> {
             .arg(exe)
             .output()
             .map_err(|e| format!("无法运行 nm：{e}"))?;
-        // 调试映射里每个目标文件一行：`… OSO /…/deps/winc-….rcgu.o`。
+        // 调试映射里每个目标文件一行：`… OSO /…/deps/ecode-….rcgu.o`。
         for line in String::from_utf8_lossy(&output.stdout).lines() {
             if let Some((_, path)) = line.split_once(" OSO ") {
                 referenced.insert(PathBuf::from(path.trim()));
@@ -473,7 +473,7 @@ pub fn tidy() -> Result<(), String> {
     Ok(())
 }
 
-/// 是否是可执行的普通文件（测试程序、`winc`）。
+/// 是否是可执行的普通文件（测试程序、`ecode`）。
 ///
 /// 目录、`.d` 依赖文件、库不算。
 fn is_executable(path: &Path) -> bool {

@@ -1,0 +1,15 @@
+# Dolphin service menu, installed to /usr/share/kio/servicemenus. Applies to a selected folder and to
+# the empty space of the folder being viewed.
+[Desktop Entry]
+Type=Service
+MimeType=inode/directory;
+Actions=openInEcode;
+X-KDE-Priority=TopLevel
+
+[Desktop Action openInEcode]
+Name=Open in Ecode
+Name[zh_CN]=在 Ecode 中打开
+Name[zh_TW]=在 Ecode 中開啟
+Name[zh_HK]=在 Ecode 中開啟
+Icon=ecode
+Exec=ecode %F

@@ -1,9 +1,9 @@
 ---
 version: alpha
-name: Winc Settings
-description: "Winc 桌面编辑器「设置」浮层（⌘,）的界面设计系统：双栏模态卡片、左侧分类栏、右侧分组设置行及全部控件。深色（Winc 夜航）为默认 token，浅色（Winc 晴昼）以 day-* 前缀成对给出。"
+name: Ecode Settings
+description: "Ecode 桌面编辑器「设置」浮层（⌘,）的界面设计系统：双栏模态卡片、左侧分类栏、右侧分组设置行及全部控件。深色（Ecode 夜航）为默认 token，浅色（Ecode 晴昼）以 day-* 前缀成对给出。"
 colors:
-  # 深色：Winc 夜航（默认主题）
+  # 深色：Ecode 夜航（默认主题）
   frame: "#15171C"
   surface: "#1B1E24"
   popup: "#23272E"
@@ -32,7 +32,7 @@ colors:
   segment-edge: "#4B4E53"
   scrollbar: "#FFFFFF29"
   scrollbar-active: "#FFFFFF52"
-  # 浅色：Winc 晴昼
+  # 浅色：Ecode 晴昼
   day-frame: "#E9EBEF"
   day-surface: "#FBFBFC"
   day-popup: "#FFFFFF"
@@ -368,11 +368,11 @@ components:
     typography: "{typography.caption}"
 ---
 
-# Winc Settings
+# Ecode Settings
 
 ## Overview
 
-Winc 的设置页面是一张浮在主窗口之上的**双栏模态卡片**（`⌘,`）：左侧是分类导航与搜索框，右侧是当前分类的设置分组。它不是网页式的表单，而是一套面向长时间使用的桌面工具界面：底色克制、层次靠明度而不是粗线、每个控件的可点击范围都由 28 逻辑像素的网格与 6/8/12 三级圆角统一起来。
+Ecode 的设置页面是一张浮在主窗口之上的**双栏模态卡片**（`⌘,`）：左侧是分类导航与搜索框，右侧是当前分类的设置分组。它不是网页式的表单，而是一套面向长时间使用的桌面工具界面：底色克制、层次靠明度而不是粗线、每个控件的可点击范围都由 28 逻辑像素的网格与 6/8/12 三级圆角统一起来。
 
 设计语言可以概括为 **Quiet Utility**：安静、精确、可预期。
 
@@ -380,13 +380,13 @@ Winc 的设置页面是一张浮在主窗口之上的**双栏模态卡片**（`�
 - **精确**：所有行高、控件高度、缩进都来自固定标尺（28 / 40 / 54 像素），界面文字只用 `13px` 与 `12px` 两级字号（「关于」页产品名 20px 是唯一例外）。
 - **可预期**：强调色只出现在当前开关、选中缩略图、可操作链接和焦点环上；普通文字永远是 `text` 或 `text-muted`。
 
-设置页随应用主题实时换色，而不是一套固定配色。`colors` 中的无前缀 token 是默认深色主题 **Winc 夜航**的实测值；`day-*` token 是默认浅色主题 **Winc 晴昼**的对应值，两套 token 的语义键一一对应，换主题时**整组切换**，不混用。暖色浅色主题 **Winc 宣纸**与 `day-*` 遵循同一组对比度关系。
+设置页随应用主题实时换色，而不是一套固定配色。`colors` 中的无前缀 token 是默认深色主题 **Ecode 夜航**的实测值；`day-*` token 是默认浅色主题 **Ecode 晴昼**的对应值，两套 token 的语义键一一对应，换主题时**整组切换**，不混用。暖色浅色主题 **Ecode 宣纸**与 `day-*` 遵循同一组对比度关系。
 
 ## Colors
 
 设置页只使用一套低彩度蓝灰中性色，加上四种语义色（强调蓝、错误红、提醒金、开关白）。
 
-### 深色主题 · Winc 夜航
+### 深色主题 · Ecode 夜航
 
 - **Frame（`{colors.frame}` `#15171C`）：** 窗口最底层背景，仅在模态卡片之外的遮罩下隐约可见。
 - **Surface（`{colors.surface}` `#1B1E24`）：** 卡片与编辑区底色，设置卡片的右栏、聚焦后的输入框、键帽之外的容器都使用它。
@@ -403,7 +403,7 @@ Winc 的设置页面是一张浮在主窗口之上的**双栏模态卡片**（`�
 - **Selected（`{colors.selected}` `#263857`）：** 带强调色的选中底色，用于勾选框/开关之外的持久选中态；设置页中使用较少。
 - **Separator / Border（`{colors.separator}` `#303338`、`{colors.border}` `#2B2E33`）：** 组内行间 1px 分隔线与无焦点搜索框描边。
 
-### 浅色主题 · Winc 晴昼
+### 浅色主题 · Ecode 晴昼
 
 浅色主题不是简单反相：底色略带灰（不刺眼），分组卡比编辑区底**更深**一档，悬停与分隔线用很淡的黑色叠加。成对的 `day-*` token 如下：
 
@@ -424,7 +424,7 @@ Winc 的设置页面是一张浮在主窗口之上的**双栏模态卡片**（`�
 
 界面字体是系统 UI 字体（macOS 的 SF Pro / PingFang SC，Windows 的 Segoe UI / 微软雅黑，Linux 的系统无衬线字体），并允许用户在设置中替换。设置页正文与控件只用两种字号、一个字重，靠颜色和位置建立层级，不靠粗体（唯一例外是产品名 20px）。
 
-- **Product Name（`typography.product-name`，20px / 400 / 1.54）：** 仅用于「关于」页顶部的产品名 `Winc`，比正文大 7 像素。设置页其余位置没有大标题。
+- **Product Name（`typography.product-name`，20px / 400 / 1.54）：** 仅用于「关于」页顶部的产品名 `Ecode`，比正文大 7 像素。设置页其余位置没有大标题。
 - **Body（`typography.body`，13px / 400 / 1.54）：** 设置项名称、当前页标题、分段选项之外的按钮文字、输入值、菜单当前值、快捷键说明和链接。
 - **Caption（`typography.caption`，12px / 400 / 1.5）：** 设置项说明、面包屑、未选中分段选项、缩略图名称、错误提示、版权声明。
 - **Section Heading（`typography.section-heading`，12px / 400 / 1.5）：** 分组上方的小标题，字重与正文相同，只靠 `text-dim` 和上方 26px 的留白与组内容分开（对比度不足，见 Do's and Don'ts）。
@@ -479,7 +479,7 @@ Winc 的设置页面是一张浮在主窗口之上的**双栏模态卡片**（`�
 
 ## Elevation & Depth
 
-设置浮层是 Winc 中层级最高、面积最大的浮层，层次由**遮罩 + 阴影 + 细边**三者共同完成，不使用厚重的投影或毛玻璃。
+设置浮层是 Ecode 中层级最高、面积最大的浮层，层次由**遮罩 + 阴影 + 细边**三者共同完成，不使用厚重的投影或毛玻璃。
 
 - **遮罩（`colors.scrim-strong`）：** 铺满整个窗口，深色为 50% 黑、浅色为 30% 黑。它只用于压暗下层界面，让设置卡片浮起；卡片本身完全不透明。
 - **卡片阴影（`colors.shadow`）：** 外投影模糊半径 `16px`、垂直偏移 `4px`，深色为 50% 黑、浅色为 14% 黑。阴影只画在卡片外侧，不进入卡片内部。
@@ -549,7 +549,7 @@ Winc 的设置页面是一张浮在主窗口之上的**双栏模态卡片**（`�
 
 - **Theme Tile（`settings-theme-tile` / `settings-theme-tile-selected`）：** 每张缩略图是一幅该主题配色的小窗口示意，圆角 6，外沿始终有 1px 的 `popup-border` 细边；选中时在缩略图外包 2.5px 的 `accent` 外环，与缩略图之间隔 1px `group-bg`，悬停则为同样的外环换 `text-dim`；缩略图自身另有一圈 1px `popup-border` 细边。名称在缩略图下方 4px 居中，`caption`；选中 `text`，未选中 `text-muted`。应用图标网格复用同样的外环规则，外环宽度 3px、贴着图标可见底板的圆角。
 - **Scrollbar（`settings-scrollbar` / `-active`）：** 4px 宽、圆角 2px 的细滑块，平时隐藏，滚动中或鼠标靠近正文右缘时淡入（`scrollbar`），悬停/拖动时加深为 `scrollbar-active`。滚动条轨道左缘位于正文右缘向左 `7px`（宽 4px），上下各留 `4px`。
-- **Product Header（`settings-product-name`、`settings-product-version` / `-hover`）：** 「关于」页顶部的图标、产品名与版本号整体水平居中：64px 图标在上，`Winc` 用 20px `product-name`，下一行是版本号（`body`、`text-muted`）。版本号是隐形复制按钮，悬停时只在其文字区域铺 `hover` 圆角底。图标出现时可分层渐显。
+- **Product Header（`settings-product-name`、`settings-product-version` / `-hover`）：** 「关于」页顶部的图标、产品名与版本号整体水平居中：64px 图标在上，`Ecode` 用 20px `product-name`，下一行是版本号（`body`、`text-muted`）。版本号是隐形复制按钮，悬停时只在其文字区域铺 `hover` 圆角底。图标出现时可分层渐显。
 - **Footer Legal（`settings-footer` 视图）：** 「关于」页最后的版权与许可声明，`caption`、`text-dim`、水平居中，放不下时在末尾截断。
 
 ## Do's and Don'ts

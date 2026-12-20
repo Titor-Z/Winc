@@ -735,6 +735,241 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "edf234dd1594d6dd434a8fb8cada51ddbbc593e40e4a01556a0b31c62da2775b"
 
 [[package]]
+name = "ecode"
+version = "0.0.0"
+dependencies = [
+ "ecode-app",
+]
+
+[[package]]
+name = "ecode-app"
+version = "0.0.0"
+dependencies = [
+ "arboard",
+ "block2 0.6.2",
+ "cpui-icons",
+ "cpui-render",
+ "ecode-backend",
+ "ecode-config",
+ "ecode-core",
+ "ecode-editor",
+ "ecode-emoji",
+ "ecode-i18n",
+ "ecode-lsp",
+ "ecode-preview",
+ "ecode-pty",
+ "ecode-search",
+ "ecode-syntax",
+ "ecode-typeset",
+ "ecode-version",
+ "ecode-vim",
+ "ed25519-dalek",
+ "libc",
+ "notify",
+ "objc2 0.6.5",
+ "objc2-core-foundation",
+ "png",
+ "rfd",
+ "ropey",
+ "roxmltree",
+ "security-framework",
+ "sha2",
+ "tempfile",
+ "unicode-segmentation",
+ "wayland-backend",
+ "wayland-client",
+ "wayland-protocols",
+ "windows",
+ "windows-core",
+ "windows-sys 0.59.0",
+ "winit",
+ "x11-dl",
+ "zbus",
+]
+
+[[package]]
+name = "ecode-backend"
+version = "0.0.0"
+dependencies = [
+ "libc",
+ "windows-sys 0.59.0",
+]
+
+[[package]]
+name = "ecode-config"
+version = "0.0.0"
+dependencies = [
+ "ecode-backend",
+ "ecode-i18n",
+ "ecode-syntax",
+ "regex",
+]
+
+[[package]]
+name = "ecode-core"
+version = "0.0.0"
+dependencies = [
+ "ecode-emoji",
+ "ropey",
+ "unicode-segmentation",
+ "unicode-width",
+]
+
+[[package]]
+name = "ecode-editor"
+version = "0.0.0"
+dependencies = [
+ "chardetng",
+ "ecode-backend",
+ "ecode-config",
+ "ecode-core",
+ "ecode-i18n",
+ "ecode-lsp",
+ "ecode-preview",
+ "ecode-search",
+ "ecode-syntax",
+ "encoding_rs",
+ "fancy-regex",
+ "ignore",
+ "libc",
+ "memchr",
+ "notify",
+ "png",
+ "regex",
+ "ropey",
+]
+
+[[package]]
+name = "ecode-emoji"
+version = "0.0.0"
+
+[[package]]
+name = "ecode-i18n"
+version = "0.0.0"
+dependencies = [
+ "fluent-bundle",
+ "fluent-syntax",
+ "sys-locale",
+ "unic-langid",
+]
+
+[[package]]
+name = "ecode-lsp"
+version = "0.0.0"
+dependencies = [
+ "globset",
+ "libc",
+ "notify",
+ "ropey",
+ "windows-sys 0.59.0",
+]
+
+[[package]]
+name = "ecode-preview"
+version = "0.0.0"
+dependencies = [
+ "chardetng",
+ "ecode-backend",
+ "ecode-core",
+ "ecode-i18n",
+ "encoding_rs",
+ "gif",
+ "image-webp",
+ "memchr",
+ "miniz_oxide 0.8.9",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "png",
+ "pulldown-cmark",
+ "roxmltree",
+ "windows",
+ "zeno",
+ "zune-jpeg",
+]
+
+[[package]]
+name = "ecode-pty"
+version = "0.0.0"
+dependencies = [
+ "ecode-emoji",
+ "ecode-version",
+ "libc",
+ "unicode-width",
+ "vte",
+ "windows-sys 0.59.0",
+]
+
+[[package]]
+name = "ecode-search"
+version = "0.0.0"
+dependencies = [
+ "chardetng",
+ "ecode-backend",
+ "ecode-core",
+ "encoding_rs",
+ "fancy-regex",
+ "ignore",
+ "memchr",
+ "regex",
+]
+
+[[package]]
+name = "ecode-server"
+version = "0.0.0"
+dependencies = [
+ "ecode-backend",
+ "ecode-search",
+ "ecode-watch",
+]
+
+[[package]]
+name = "ecode-syntax"
+version = "0.0.0"
+dependencies = [
+ "ecode-core",
+ "limn-hl",
+ "memchr",
+ "regex-automata",
+ "ropey",
+]
+
+[[package]]
+name = "ecode-typeset"
+version = "0.0.0"
+dependencies = [
+ "cpui-render",
+ "ecode-core",
+ "ecode-emoji",
+ "ecode-i18n",
+ "ecode-preview",
+ "ecode-syntax",
+ "icu_segmenter",
+]
+
+[[package]]
+name = "ecode-version"
+version = "0.0.0"
+
+[[package]]
+name = "ecode-vim"
+version = "0.0.0"
+dependencies = [
+ "ecode-core",
+ "fancy-regex",
+ "regex",
+ "ropey",
+]
+
+[[package]]
+name = "ecode-watch"
+version = "0.0.0"
+dependencies = [
+ "ecode-backend",
+ "ecode-config",
+ "notify",
+]
+
+[[package]]
 name = "ed25519"
 version = "2.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3315,241 +3550,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "winc"
-version = "0.0.0"
-dependencies = [
- "winc-app",
-]
-
-[[package]]
-name = "winc-app"
-version = "0.0.0"
-dependencies = [
- "arboard",
- "block2 0.6.2",
- "cpui-icons",
- "cpui-render",
- "ed25519-dalek",
- "libc",
- "notify",
- "objc2 0.6.5",
- "objc2-core-foundation",
- "png",
- "rfd",
- "ropey",
- "roxmltree",
- "security-framework",
- "sha2",
- "tempfile",
- "unicode-segmentation",
- "wayland-backend",
- "wayland-client",
- "wayland-protocols",
- "winc-backend",
- "winc-config",
- "winc-core",
- "winc-editor",
- "winc-emoji",
- "winc-i18n",
- "winc-lsp",
- "winc-preview",
- "winc-pty",
- "winc-search",
- "winc-syntax",
- "winc-typeset",
- "winc-version",
- "winc-vim",
- "windows",
- "windows-core",
- "windows-sys 0.59.0",
- "winit",
- "x11-dl",
- "zbus",
-]
-
-[[package]]
-name = "winc-backend"
-version = "0.0.0"
-dependencies = [
- "libc",
- "windows-sys 0.59.0",
-]
-
-[[package]]
-name = "winc-config"
-version = "0.0.0"
-dependencies = [
- "regex",
- "winc-backend",
- "winc-i18n",
- "winc-syntax",
-]
-
-[[package]]
-name = "winc-core"
-version = "0.0.0"
-dependencies = [
- "ropey",
- "unicode-segmentation",
- "unicode-width",
- "winc-emoji",
-]
-
-[[package]]
-name = "winc-editor"
-version = "0.0.0"
-dependencies = [
- "chardetng",
- "encoding_rs",
- "fancy-regex",
- "ignore",
- "libc",
- "memchr",
- "notify",
- "png",
- "regex",
- "ropey",
- "winc-backend",
- "winc-config",
- "winc-core",
- "winc-i18n",
- "winc-lsp",
- "winc-preview",
- "winc-search",
- "winc-syntax",
-]
-
-[[package]]
-name = "winc-emoji"
-version = "0.0.0"
-
-[[package]]
-name = "winc-i18n"
-version = "0.0.0"
-dependencies = [
- "fluent-bundle",
- "fluent-syntax",
- "sys-locale",
- "unic-langid",
-]
-
-[[package]]
-name = "winc-lsp"
-version = "0.0.0"
-dependencies = [
- "globset",
- "libc",
- "notify",
- "ropey",
- "windows-sys 0.59.0",
-]
-
-[[package]]
-name = "winc-preview"
-version = "0.0.0"
-dependencies = [
- "chardetng",
- "encoding_rs",
- "gif",
- "image-webp",
- "memchr",
- "miniz_oxide 0.8.9",
- "objc2-core-foundation",
- "objc2-core-graphics",
- "png",
- "pulldown-cmark",
- "roxmltree",
- "winc-backend",
- "winc-core",
- "winc-i18n",
- "windows",
- "zeno",
- "zune-jpeg",
-]
-
-[[package]]
-name = "winc-pty"
-version = "0.0.0"
-dependencies = [
- "libc",
- "unicode-width",
- "vte",
- "winc-emoji",
- "winc-version",
- "windows-sys 0.59.0",
-]
-
-[[package]]
-name = "winc-search"
-version = "0.0.0"
-dependencies = [
- "chardetng",
- "encoding_rs",
- "fancy-regex",
- "ignore",
- "memchr",
- "regex",
- "winc-backend",
- "winc-core",
-]
-
-[[package]]
-name = "winc-server"
-version = "0.0.0"
-dependencies = [
- "winc-backend",
- "winc-search",
- "winc-watch",
-]
-
-[[package]]
-name = "winc-syntax"
-version = "0.0.0"
-dependencies = [
- "limn-hl",
- "memchr",
- "regex-automata",
- "ropey",
- "winc-core",
-]
-
-[[package]]
-name = "winc-typeset"
-version = "0.0.0"
-dependencies = [
- "cpui-render",
- "icu_segmenter",
- "winc-core",
- "winc-emoji",
- "winc-i18n",
- "winc-preview",
- "winc-syntax",
-]
-
-[[package]]
-name = "winc-version"
-version = "0.0.0"
-
-[[package]]
-name = "winc-vim"
-version = "0.0.0"
-dependencies = [
- "fancy-regex",
- "regex",
- "ropey",
- "winc-core",
-]
-
-[[package]]
-name = "winc-watch"
-version = "0.0.0"
-dependencies = [
- "notify",
- "winc-backend",
- "winc-config",
-]
-
-[[package]]
 name = "windows"
 version = "0.62.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3976,12 +3976,12 @@ checksum = "b9cc00251562a284751c9973bace760d86c0276c471b4be569fe6b068ee97a56"
 name = "xtask"
 version = "0.0.0"
 dependencies = [
+ "ecode-config",
+ "ecode-preview",
+ "ecode-syntax",
+ "ecode-version",
+ "ecode-vim",
  "png",
- "winc-config",
- "winc-preview",
- "winc-syntax",
- "winc-version",
- "winc-vim",
 ]
 
 [[package]]
