@@ -817,11 +817,15 @@ impl App {
             self.panels.views.bottom_active = None;
             affected.push(bottom_dock);
         }
-        if matches!(self.focus, Focus::Problems | Focus::ProblemsFilter) {
-            self.set_focus(Focus::Editor);
-        }
+        let returned = matches!(
+            self.focus,
+            Focus::Editor | Focus::Problems | Focus::ProblemsFilter
+        );
         for dock in affected {
             self.after_aux_tab_closed(dock);
+        }
+        if returned {
+            self.set_focus(Focus::Editor);
         }
         self.relayout();
         self.request_redraw();
@@ -843,11 +847,12 @@ impl App {
             self.panels.views.bottom_active = None;
             affected.push(bottom_dock);
         }
-        if self.focus == Focus::Output {
-            self.set_focus(Focus::Editor);
-        }
+        let returned = matches!(self.focus, Focus::Editor | Focus::Output);
         for dock in affected {
             self.after_aux_tab_closed(dock);
+        }
+        if returned {
+            self.set_focus(Focus::Editor);
         }
         self.relayout();
         self.request_redraw();

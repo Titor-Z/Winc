@@ -103,6 +103,7 @@ settings-light-theme = Light Theme
 settings-dark-theme = Dark Theme
 settings-app-icon = App Icon
 settings-app-icon-ecode = ecode
+settings-app-icon-ecode-light = Light
 theme-import = Import VS Code Color Theme…
 theme-import-files = VS Code Color Themes
 theme-import-file = Choose a Local Theme File…

@@ -635,8 +635,14 @@ impl App {
         if self.outline_divider().contains(x, y) {
             return Target::OutlineDivider;
         }
-        // 全局问题面板：筛选框与按文件分组的诊断行，列表空白处把焦点交给面板。
+        // 全局问题面板：筛选框位于顶部面板栏，不受内容区范围限制；其余按文件分组的诊断行
+        // 在内容区，列表空白处把焦点交给面板。
         if self.problems_shown() {
+            if let Some(target) = hit(&self.hits.problems, x, y)
+                && target == crate::app::ProblemsTarget::Filter
+            {
+                return Target::Problems(crate::app::ProblemsTarget::Filter);
+            }
             let content = self.dock_content_card(self.view_dock(crate::app::AuxTab::Problems));
             if content.contains(x, y) {
                 if let Some(target) = hit(&self.hits.problems, x, y) {

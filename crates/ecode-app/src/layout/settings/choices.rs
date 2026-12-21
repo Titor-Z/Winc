@@ -38,6 +38,7 @@ pub fn split_preview_position_label(position: ecode_config::SplitPosition) -> &'
 pub fn app_icon_label(icon: ecode_config::AppIcon) -> &'static str {
     match icon {
         ecode_config::AppIcon::Ecode => t!("settings-app-icon-ecode"),
+        ecode_config::AppIcon::EcodeLight => t!("settings-app-icon-ecode-light"),
     }
 }
 

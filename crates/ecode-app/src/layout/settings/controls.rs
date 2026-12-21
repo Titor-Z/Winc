@@ -639,21 +639,24 @@ pub fn theme_thumb(tile: Rect) -> Rect {
     Rect::new(tile.x, tile.y, tile.w, tile.h - THEME_NAME_H)
 }
 
-/// 应用图标缩略图的边长（逻辑像素），含图标四周的透明边。
+/// 应用图标缩略图的边长（逻辑像素）。
 const ICON_THUMB: f32 = 60.0;
-/// 应用图标 SVG 中底板四周的透明边占边长的比例（52 / 1024）。
-pub const ICON_MARGIN: f32 = 0.0;
-/// 应用图标下面一行名称的高度（逻辑像素，含与图标之间的空）。
-const ICON_NAME_H: f32 = 22.0;
-/// 应用图标两排之间的间距（逻辑像素）。
-const ICON_ROW_GAP: f32 = 8.0;
-/// 应用图标一组上下的留白（逻辑像素）。
-const ICON_GRID_PAD: f32 = 12.0;
+/// 应用图标卡片的宽高（逻辑像素）。
+const ICON_CARD_W: f32 = 104.0;
+const ICON_CARD_H: f32 = 104.0;
+/// 图标与卡片上沿的距离（逻辑像素）。
+const ICON_CARD_TOP: f32 = 10.0;
+/// 应用图标每排的卡片数。
+const ICON_COLUMNS: usize = 4;
+/// 卡片之间的横竖间距（逻辑像素）。
+const ICON_GRID_GAP: f32 = 12.0;
+/// 卡片一组上下的留白（逻辑像素）。
+const ICON_GRID_PAD: f32 = 14.0;
 
-/// 应用图标全部款式排成每排 [`THEME_COLUMNS`] 个时整组的高度（逻辑像素），含上下的留白。
+/// 应用图标全部款式排成每排 [`ICON_COLUMNS`] 个时整组的高度（逻辑像素），含上下的留白。
 pub(super) fn icon_grid_height() -> f32 {
-    let rows = ecode_config::AppIcon::ALL.len().div_ceil(THEME_COLUMNS) as f32;
-    rows * (ICON_THUMB + ICON_NAME_H) + (rows - 1.0) * ICON_ROW_GAP + ICON_GRID_PAD * 2.0
+    let rows = ecode_config::AppIcon::ALL.len().div_ceil(ICON_COLUMNS) as f32;
+    rows * ICON_CARD_H + (rows - 1.0) * ICON_GRID_GAP + ICON_GRID_PAD * 2.0
 }
 
 /// 返回应用图标一行中 `(x, y)` 处的款式。
@@ -665,26 +668,23 @@ pub(super) fn icon_part(row: &SettingRow, x: f32, y: f32) -> Option<SettingsPart
         .map(|(_, icon)| SettingsPart::AppIcon(icon))
 }
 
-/// 返回应用图标格子 `control` 里第 `index` 个款式（连同下方的名称）占的区域：每排均分，
-/// 图标和名称在其中水平居中。
+/// 返回应用图标格子 `control` 里第 `index` 个款式占的区域：固定尺寸卡片，从左侧开始排列。
 pub fn icon_tile(control: Rect, index: usize) -> Rect {
-    let w = (control.w / THEME_COLUMNS as f32).floor();
-    let left = ((control.w - w * THEME_COLUMNS as f32) / 2.0).floor();
-    let col = (index % THEME_COLUMNS) as f32;
-    let row = (index / THEME_COLUMNS) as f32;
+    let col = (index % ICON_COLUMNS) as f32;
+    let row = (index / ICON_COLUMNS) as f32;
     Rect::new(
-        control.x + left + col * w,
-        control.y + row * (ICON_THUMB + ICON_NAME_H + ICON_ROW_GAP),
-        w,
-        ICON_THUMB + ICON_NAME_H,
+        control.x + col * (ICON_CARD_W + ICON_GRID_GAP),
+        control.y + row * (ICON_CARD_H + ICON_GRID_GAP),
+        ICON_CARD_W,
+        ICON_CARD_H,
     )
 }
 
-/// 返回款式的图标本身（含四周的透明边）的区域：在 `tile` 上部水平居中。
+/// 返回款式的图标本身区域：在卡片上部水平居中。
 pub fn icon_thumb(tile: Rect) -> Rect {
     Rect::new(
         (tile.x + (tile.w - ICON_THUMB) / 2.0).round(),
-        tile.y,
+        tile.y + ICON_CARD_TOP,
         ICON_THUMB,
         ICON_THUMB,
     )

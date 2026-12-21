@@ -104,6 +104,27 @@ fn problems_panel_groups_filters_collapses_and_jumps() {
     assert!(targets.contains(&crate::app::ProblemsTarget::Item(0, 0)));
     assert!(targets.contains(&crate::app::ProblemsTarget::Item(1, 0)));
 
+    // 点击顶部面板栏的筛选框：焦点进入筛选框，输入的文字能筛选列表。
+    let filter_rect = app
+        .hits
+        .problems
+        .iter()
+        .find(|(_, t)| *t == crate::app::ProblemsTarget::Filter)
+        .map(|(r, _)| *r)
+        .unwrap();
+    click(
+        &mut app,
+        (filter_rect.x + filter_rect.w / 2.0, filter_rect.y + filter_rect.h / 2.0),
+    );
+    assert_eq!(app.focus, crate::app::Focus::ProblemsFilter);
+    app.focused_field().unwrap().insert("second");
+    paint(&mut app);
+    let visible = app.panels.problems.visible_groups(&app.problems_snapshot());
+    assert_eq!(visible.len(), 1);
+    assert_eq!(app.problems_snapshot().groups[visible[0].0].path, b);
+    app.focused_field().unwrap().set_text("");
+    paint(&mut app);
+
     // 点击第一个文件的分组标题折叠该组，再点一次展开。
     let group_rect = app
         .hits

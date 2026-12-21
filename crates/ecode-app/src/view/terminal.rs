@@ -283,21 +283,10 @@ fn draw_panel(app: &mut App, frame: &mut Frame<'_>) {
 
 /// 停靠面板顶部面板栏：左侧视图胶囊，右侧当前视图的动态工具栏。整个停靠区只有这一行，
 /// 终端的标签栏和 Git 历史的日志标签都画在胶囊右侧的动态区域里。
-fn draw_dock_bar(app: &mut App, frame: &mut Frame<'_>, dock: Dock, card: Rect) {
-    let palette = std::sync::Arc::clone(&app.palette);
-    let p = &*palette;
+/// 停靠栏顶栏可用区域的右边界：避开顶部控件、工具栏按钮和分隔间隔。
+fn dock_bar_end(app: &App, card: Rect) -> f32 {
     let header = Rect::new(card.x, card.y, card.w, header_height(card));
     let overlaps_header = |rect: Rect| rect.y < header.bottom() && rect.bottom() > header.y;
-    let mut left = card.x + tab_inset(card);
-    let bar_row = Rect::new(
-        0.0,
-        app.layout.top_bar.y,
-        app.layout.window.w,
-        app.layout.top_bar.h,
-    );
-    if overlaps_header(bar_row) && app.left_end() > 0.0 {
-        left = left.max(app.left_end() + TAB_GAP);
-    }
     let controls = app.layout.controls;
     let mut end = header.right();
     if controls.w > 0.0 && overlaps_header(controls) && controls.x < end {
@@ -319,6 +308,31 @@ fn draw_dock_bar(app: &mut App, frame: &mut Frame<'_>, dock: Dock, card: Rect) {
     {
         end = tool_left - TAB_GAP;
     }
+    end
+}
+
+/// 停靠栏顶栏动态内容区的右边界，扣除右侧操作按钮占用的宽度。
+pub(crate) fn dock_bar_dynamic_end(app: &App, card: Rect, reserved_buttons: usize) -> f32 {
+    let slot = BUTTON + TAB_GAP;
+    dock_bar_end(app, card) - BUTTONS_END - reserved_buttons as f32 * slot
+}
+
+fn draw_dock_bar(app: &mut App, frame: &mut Frame<'_>, dock: Dock, card: Rect) {
+    let palette = std::sync::Arc::clone(&app.palette);
+    let p = &*palette;
+    let header = Rect::new(card.x, card.y, card.w, header_height(card));
+    let overlaps_header = |rect: Rect| rect.y < header.bottom() && rect.bottom() > header.y;
+    let mut left = card.x + tab_inset(card);
+    let bar_row = Rect::new(
+        0.0,
+        app.layout.top_bar.y,
+        app.layout.window.w,
+        app.layout.top_bar.h,
+    );
+    if overlaps_header(bar_row) && app.left_end() > 0.0 {
+        left = left.max(app.left_end() + TAB_GAP);
+    }
+    let end = dock_bar_end(app, card);
     let area = Rect::new(left, header.y, (end - left).max(0.0), header.h);
     let (rest, mut hits) = tabs::draw_capsules(app, frame, dock, area);
 

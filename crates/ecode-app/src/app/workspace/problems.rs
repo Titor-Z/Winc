@@ -275,28 +275,22 @@ impl App {
         (rows * PROBLEM_ROW - list.h).max(0.0)
     }
 
-    /// 问题面板顶部筛选输入框的位置。
+    /// 问题面板顶部面板栏右端的小筛选输入框位置。
     pub(crate) fn problems_filter_rect(&self) -> cpui_render::Rect {
         let dock = self.view_dock(crate::app::AuxTab::Problems);
-        let content = self.dock_content_card(dock);
-        let x = content.x + 8.0;
-        let y = content.y + 6.0;
-        let w = (content.w - 16.0).max(0.0);
-        let h = 38.0_f32.min(content.h) - 12.0;
-        cpui_render::Rect::new(x, y, w, h.max(0.0))
+        let card = self.terminal_dock_card(dock);
+        let header = crate::app::terminal::header_height(card);
+        let right = crate::view::dock_bar_dynamic_end(self, card, 1);
+        let w = 150.0_f32.min((right - card.x - 8.0).max(0.0));
+        let h = 26.0_f32.min(header);
+        let y = card.y + (header - h) / 2.0;
+        cpui_render::Rect::new(right - w, y, w, h)
     }
 
-    /// 问题面板列表区域（筛选项下方）。
+    /// 问题面板列表区域：占满内容区，不再为筛选框单独留一行。
     pub(crate) fn problems_list_rect(&self) -> cpui_render::Rect {
         let dock = self.view_dock(crate::app::AuxTab::Problems);
-        let content = self.dock_content_card(dock);
-        let filter_h = 38.0_f32.min(content.h);
-        cpui_render::Rect::new(
-            content.x,
-            content.y + filter_h,
-            content.w,
-            (content.h - filter_h).max(0.0),
-        )
+        self.dock_content_card(dock)
     }
 }
 

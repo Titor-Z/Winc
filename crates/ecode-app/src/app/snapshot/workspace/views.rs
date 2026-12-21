@@ -408,6 +408,8 @@ fn bottom_dock_hosts_views_with_capsules() {
     // 默认问题面板会展开底部；本测试只看手动放入的底部视图胶囊。
     app.config.problems_enabled = Some(false);
     app.hide_problems_view();
+    app.config.output_enabled = Some(false);
+    app.hide_output_view();
     paint(&mut app);
     assert!(!app.terminal.dock(app.bottom_dock()).open);
     app.show_files();
@@ -557,6 +559,8 @@ fn moving_terminal_to_editor_hides_the_bottom_terminal_capsule() {
     let mut app = app_with(&dir, false);
     app.config.problems_enabled = Some(false);
     app.hide_problems_view();
+    app.config.output_enabled = Some(false);
+    app.hide_output_view();
     assert!(!app.terminal.dock(app.bottom_dock()).open);
     assert!(app.terminal.tabs.is_empty(), "默认不自动创建终端");
     let _term = crate::app::snapshot::terminal::show_terminal(&mut app, "hi\r\n");
@@ -583,6 +587,8 @@ fn closing_last_terminal_keeps_the_capsule_and_collapses_the_bottom_panel() {
     let mut app = app_with(&dir, false);
     app.config.problems_enabled = Some(false);
     app.hide_problems_view();
+    app.config.output_enabled = Some(false);
+    app.hide_output_view();
     let _term = crate::app::snapshot::terminal::show_terminal(&mut app, "hi\r\n");
     paint(&mut app);
     let dock = app.bottom_dock();

@@ -1,6 +1,6 @@
 //! 设置中的主题与图标网格及配色缩略图。
 
-use crate::layout::{ICON_MARGIN, icon_thumb, icon_tile, theme_thumb, theme_tile};
+use crate::layout::{icon_thumb, icon_tile, theme_thumb, theme_tile};
 
 use super::*;
 
@@ -43,7 +43,12 @@ fn draw_tile_label(
     clip: Rect,
 ) {
     let p = &*app.palette;
-    let name = Rect::new(tile.x, thumb.bottom() + 4.0, tile.w, tile.h - thumb.h - 4.0);
+    let name = Rect::new(
+        tile.x + 4.0,
+        thumb.bottom() + 4.0,
+        (tile.w - 8.0).max(0.0),
+        (tile.bottom() - thumb.bottom() - 4.0).max(0.0),
+    );
     let color = if selected { p.text } else { p.text_muted };
     let label = truncate_end(frame, text, app.fonts.ui_small, name.w);
     let w = frame.measure(Font::ui(app.fonts.ui_small), &label);
@@ -71,10 +76,10 @@ pub(super) fn draw_theme_grid(app: &App, frame: &mut Frame<'_>, row: &SettingRow
     }
 }
 
-/// 绘制应用图标的各个款式：每个款式一个图标，下方是名称。
+/// 绘制应用图标的各个款式：每个款式一张固定尺寸卡片，图标在上、名称在下。
 ///
-/// 图标按当前缩放从款式的 SVG 渲染，与屏幕像素一一对应，留存到关闭设置。选定的款式外圈是
-/// 2 像素的强调色，和图标之间隔一圈组底色；悬停的外圈是一道淡边。
+/// 图标按当前缩放从款式的 SVG 渲染，与屏幕像素一一对应，留存到关闭设置。选定卡片的底色是
+/// 淡强调色，外圈是 2 像素的强调色；悬停的卡片外圈是一道淡边。
 pub(super) fn draw_icon_grid(app: &mut App, frame: &mut Frame<'_>, row: &SettingRow, clip: Rect) {
     let palette = std::sync::Arc::clone(&app.palette);
     let chosen = app.app_icon();
@@ -87,11 +92,9 @@ pub(super) fn draw_icon_grid(app: &mut App, frame: &mut Frame<'_>, row: &Setting
         let size = (thumb.w * frame.scale()).round() as u32;
         let selected = chosen == icon;
         let hovered = app.settings.hover == Some(SettingsPart::AppIcon(icon));
-        // 图标四周有透明边，圆环贴着可见的底板画。
-        let margin = thumb.w * ICON_MARGIN;
-        let body = thumb.inset(margin, margin);
-        let radius = body.w * 230.0 / 1024.0;
-        draw_tile_ring(frame, &palette, body, radius, 3.0, selected, hovered, clip);
+        draw_tile_ring(frame, &palette, tile, 10.0, 2.0, selected, hovered, clip);
+        frame.rect_clipped(tile, 10.0, palette.popup_bg, clip);
+        outline(frame, palette.popup_border, tile, 10.0, clip);
         frame.pixels(
             (thumb.x, thumb.y),
             size,

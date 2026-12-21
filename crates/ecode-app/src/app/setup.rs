@@ -41,6 +41,9 @@ pub(in crate::app) const OUTRO: Duration = Duration::from_millis(380);
 /// 应用图标，与各平台安装包的图标同一份。
 pub(crate) const ICON: &str = include_str!("../../assets/icon.svg");
 
+/// 亮色应用图标。
+pub(crate) const ICON_LIGHT: &str = include_str!("../../assets/icon-light.svg");
+
 /// 图标中底板、丝带和圆点三层各自开始的位置（SVG 源码中的标记）。
 const LAYERS: [&str; 3] = ["<!-- 四周透明 -->", "<!-- 丝带轮廓与折面 -->", "<circle"];
 

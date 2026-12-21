@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="ecode 亮色图标">
+  <title>ecode App Logo Light</title>
+  <!-- 四周透明 -->
+  <rect width="1024" height="1024" rx="230" fill="#F8FAFC"/>
+  <!-- 丝带轮廓与折面 -->
+  <path fill="#14181D" fill-rule="evenodd" d="M296 232 L728 232 L792 296 L792 622 L352 622 L352 672 L752 672 L632 792 L296 792 L232 728 L232 296 Z M352 352 L672 352 L672 502 L352 502 Z"/>
+</svg>

@@ -8,6 +8,7 @@ use super::*;
 pub(crate) fn svg(icon: AppIcon) -> &'static str {
     match icon {
         AppIcon::Ecode => crate::app::setup::ICON,
+        AppIcon::EcodeLight => crate::app::setup::ICON_LIGHT,
     }
 }
 

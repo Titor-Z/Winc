@@ -46,6 +46,7 @@ mod shaped;
 mod status;
 mod suggest;
 mod terminal;
+pub(crate) use terminal::dock_bar_dynamic_end;
 mod tooltip;
 mod workspace;
 

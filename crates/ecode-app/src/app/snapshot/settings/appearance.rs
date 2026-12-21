@@ -239,5 +239,26 @@ fn choosing_an_app_icon_is_saved_and_the_default_leaves_the_config() {
 
     assert_eq!(app.app_icon(), AppIcon::Ecode);
     assert_eq!(saved(), None);
+
+    // 卡片按固定宽度排列，不会因为款式少而铺满整行。
+    let layout = app.settings_layout();
+    let control = layout.row(Setting::AppIcon).unwrap().control;
+    let first = icon_tile(control, 0);
+    let second = icon_tile(control, 1);
+    assert!(second.right() < control.right() - 100.0);
+    assert_eq!(first.w, second.w);
+
+    let light = settings_point(&app, SettingsPart::AppIcon(AppIcon::EcodeLight));
+    click(&mut app, light);
+    paint(&mut app);
+    assert_eq!(app.app_icon(), AppIcon::EcodeLight);
+    assert_eq!(saved(), Some(AppIcon::EcodeLight));
+    shoot_if_asked(&mut app, "app-icon-picker-light");
+
+    let default = settings_point(&app, SettingsPart::AppIcon(AppIcon::Ecode));
+    click(&mut app, default);
+    paint(&mut app);
+    assert_eq!(app.app_icon(), AppIcon::Ecode);
+    assert_eq!(saved(), None);
     std::fs::remove_dir_all(root).unwrap();
 }

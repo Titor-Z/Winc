@@ -984,16 +984,19 @@ pub enum AppIcon {
     /// ecode 品牌图标。安装包里的默认图标。
     #[default]
     Ecode,
+    /// ecode 亮色图标。
+    EcodeLight,
 }
 
 impl AppIcon {
     /// 全部取值，按设置页中的顺序排列。
-    pub const ALL: [Self; 1] = [Self::Ecode];
+    pub const ALL: [Self; 2] = [Self::Ecode, Self::EcodeLight];
 
     /// 配置中的写法。
     pub fn key(self) -> &'static str {
         match self {
             Self::Ecode => "ecode",
+            Self::EcodeLight => "ecode-light",
         }
     }
 
